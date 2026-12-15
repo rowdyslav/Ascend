@@ -3,26 +3,22 @@
 Мобильный трекер здоровья, тренировок и протокола. Бэкенд — FastAPI + MongoDB (Beanie),
 фронтенд — Flet. Без авторизации: один пользователь по умолчанию, создаётся при первом старте.
 
-- Фронтенд: https://rowdyslav.github.io/Ascend/ — **временно несовместим** со статической сборкой GitHub Pages/Pyodide после перехода на Sensei; поддерживаемые режимы запуска сейчас — **native и Docker** (передеплой Pages будет выполнен позже)
+- Фронтенд: https://rowdyslav.github.io/Ascend/ — **временно не поддерживается**: publish-скрипт статической сборки GitHub Pages/Pyodide ещё не содержит Uplink; поддерживаемые режимы запуска сейчас — **native и Docker** (передеплой Pages будет выполнен позже)
 - Бэкенд: https://backend-five-swart-37.vercel.app (Swagger: `/docs`)
 
 ## Стек
 
 - Python 3.14.11 (CPython), менеджер зависимостей [uv](https://docs.astral.sh/uv/) (локфайлы `uv.lock` закоммичены, версия закреплена в `.python-version`)
 - Backend: FastAPI 0.168.1 + Uvicorn 0.57.0, MongoDB 7 + Beanie 1.30.0 (Motor 3.7.1, PyMongo 4.20.3), Pydantic 2.14.4 + pydantic-settings 2.16.4
-- Frontend: Flet 1.1.4, декларативный синхронный клиент Sensei 0.1.1.post3, HTTPX 0.27.2 (через `[tool.uv] override-dependencies`), matplotlib 3.11.2 для графиков
-- Качество кода: строгие Ruff и Pyright (`strict`, 0 ошибок) — в backend запускаются изолированно через `uvx`, во frontend установлены в dev-группе (`ruff>=0.17.7`, `pyright>=1.1.414`)
+- Frontend: Flet 1.1.4, строго асинхронный декларативный клиент Uplink 0.10.0 (`Consumer` + `AiohttpClient`, aiohttp 3.14.5), Pydantic 2.14.4 для моделей API, matplotlib 3.11.2 для графиков
+- Качество кода: Ruff и Pyright (`standard` с `useLibraryCodeForTypes = true`, 0 ошибок) — в backend запускаются изолированно через `uvx`, во frontend установлены в dev-группе (`ruff>=0.17.7` с `select = ["ALL"]`, `pyright>=1.1.414`)
 - Docker Compose: `api` (:8000), `frontend` (:8550), `mongo` (:27017); образы на `python:3.14.11-slim` + `ghcr.io/astral-sh/uv:latest` с cache mounts и отдельным слоем зависимостей до копирования кода
 
 Версии зависимостей выше — минимальные/проверенные для текущего стека. CPython 3.15.3
 не используется: Vercel официально поддерживает Python 3.12–3.14, стабильный Flet/Pyodide
 исполняет браузерный код на Python 3.14, а Beanie 2.x требует Python `<3.14`.
-
-> [!NOTE]
-> Flet 1.1.4 декларирует `httpx>=0.28.1` на native, а Sensei 0.1.1.post3 требует `httpx<0.28.0`.
-> В `frontend/pyproject.toml` задан `[tool.uv] override-dependencies = ["httpx>=0.27.2,<0.28.0"]`
-> (Flet использует HTTPX только в `flet/auth`, совместимом с 0.27.2). `uv sync` работает штатно;
-> `uv pip check` ожидаемо сообщает о metadata mismatch до обновления ограничений в Sensei.
+HTTPX 0.29.0 во frontend присутствует только как транзитивная зависимость Flet,
+`[tool.uv] override-dependencies` не используется, `uv sync` и `uv pip check` проходят чисто.
 
 ## Запуск (Docker Compose)
 
@@ -77,7 +73,7 @@ ASCEND_API_URL=http://localhost:8000 PYTHONPATH=. uv run --python 3.14.11 --froz
 
 ## Проверка кода (Ruff и Pyright)
 
-В обоих подпроектах настроены строгие Ruff и Pyright (`typeCheckingMode = "strict"`), текущее состояние — 0 ошибок. Автоматических unit-тестов в проекте нет.
+В обоих подпроектах настроены Ruff и Pyright (`typeCheckingMode = "standard"`, `useLibraryCodeForTypes = true`), текущее состояние — 0 ошибок. Внешние missing stubs / unknown / untyped diagnostics отключены, проверки целостности нашего кода переведены в `error`; `# pyright: ignore`, `# type: ignore` и собственные `.pyi`-стабы не используются. Ruff в backend использует строгие группы правил, во frontend — `select = ["ALL"]` с задокументированным `ignore`. Автоматических unit-тестов в проекте нет.
 
 Backend (инструменты запускаются изолированно через `uvx`, без добавления в зависимости):
 
@@ -96,6 +92,7 @@ uv sync --frozen --python 3.14.11
 uv run --python 3.14.11 --frozen ruff check app
 uv run --python 3.14.11 --frozen ruff format --check app
 uv run --python 3.14.11 --frozen pyright
+uv run --python 3.14.11 --frozen uv pip check
 ```
 
 ## Сид данных
@@ -118,10 +115,10 @@ docker compose down -v && docker compose up --build
 ## Деплой фронтенда на GitHub Pages
 
 > [!WARNING]
-> **Временно несовместимо.** После перехода фронтенда на Sensei 0.1.1.post3 статическая сборка
-> GitHub Pages/Pyodide не поддерживается: генерируемый publish `requirements.txt` ещё не содержит
-> Sensei и закрепляет старый HTTPX. Поддерживаемые режимы запуска фронтенда сейчас — **native и Docker**.
-> Передеплой GitHub Pages будет выполнен отдельно после миграции publish-зависимостей.
+> **Временно не поддерживается.** Статическая сборка GitHub Pages/Pyodide сейчас не поддерживается:
+> `frontend/scripts/github-pages-build.sh` и генерируемый publish `requirements.txt` ещё не содержат
+> Uplink (`uplink[aiohttp]`). Поддерживаемые режимы запуска фронтенда сейчас — **native и Docker**.
+> Передеплой GitHub Pages будет выполнен отдельно после добавления Uplink в publish-зависимости.
 
 Существующий процесс сборки (будет адаптирован при передеплое): статический бандл собирается
 скриптом `frontend/scripts/github-pages-build.sh`. Он стейджит пакет `app/` + `assets/`
@@ -188,20 +185,19 @@ ascend/
 │   └── Dockerfile
 ├── frontend/
 │   ├── app/
-│   │   ├── main.py               # Flet entry + bottom navigation
+│   │   ├── main.py               # Flet entry + bottom navigation + page.on_close(api.close)
 │   │   ├── theme.py              # graphite #14161A + teal #2DD4BF + purple #A78BFA
-│   │   ├── api_client.py         # синхронный декларативный Sensei ApiClient (ASCEND_API_URL)
-│   │   ├── api_routes.py         # 35 декларативных маршрутов API Sensei
-│   │   ├── api_types.py          # типизированные APIModel ответов API
-│   │   ├── sensei_adapter.py     # адаптер upstream list/null/errors и typed decorators
+│   │   ├── api_client.py         # асинхронный фасад ApiClient поверх Uplink AiohttpClient
+│   │   ├── api_routes.py         # 35 маршрутов Uplink Consumer + response/error handlers
+│   │   ├── api_types.py          # Pydantic v2 модели APIModel и ApiError
 │   │   ├── components/           # bottom_nav, circular_progress, card, body_map, charts, loading
 │   │   ├── screens/              # today, workouts, nutrition, protocol, analytics
 │   │   └── utils/                # async_loader (неблокирующая загрузка), constants, feedback, logger
 │   ├── assets/                   # PWA-ассеты: index.html, manifest.json, icons/
-│   ├── scripts/                  # github-pages-build.sh (временно несовместим), make_icons.py
-│   ├── build.sh                  # локальная сборка статики (временно несовместима с Sensei)
+│   ├── scripts/                  # github-pages-build.sh (пока без Uplink), make_icons.py
+│   ├── build.sh                  # локальная сборка статики (временно не поддерживается)
 │   ├── .python-version           # Python 3.14.11
-│   ├── pyproject.toml            # зависимости + [tool.uv] override httpx + dev ruff/pyright
+│   ├── pyproject.toml            # зависимости (Uplink[aiohttp]) + dev ruff/pyright
 │   ├── uv.lock
 │   └── Dockerfile
 └── README.md
