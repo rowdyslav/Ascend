@@ -8,7 +8,7 @@ style.
 """
 
 import asyncio
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from contextlib import suppress
 
 import flet as ft
@@ -38,6 +38,23 @@ def _safe_update(control: ft.Control) -> None:
     """Update a control that may already be detached (never raise here)."""
     with suppress(RuntimeError):
         control.update()
+
+
+def submit_task(page: ft.Page, button: ft.Button, action: Callable[[], Awaitable[None]]) -> None:
+    """Run an async submit once, keeping the button disabled until it finishes."""
+
+    async def _run() -> None:
+        try:
+            await action()
+        finally:
+            button.disabled = False
+            _safe_update(button)
+
+    if button.disabled:
+        return
+    button.disabled = True
+    _safe_update(button)
+    page.run_task(_run)
 
 
 def _pressable[T: (ft.Button, ft.OutlinedButton, ft.IconButton)](
@@ -134,6 +151,8 @@ def IconButton(
     bg: str = COLORS["bg_tertiary"],
     color: str = TEXT,
     icon_size: int = 20,
+    tooltip: str | None = None,
+    disabled: bool = False,
 ) -> ft.IconButton:
     """Round icon button; 44 dp default matches the Apple HIG minimum."""
     return _pressable(
@@ -144,6 +163,8 @@ def IconButton(
             icon_color=color,
             width=size,
             height=size,
+            tooltip=tooltip,
+            disabled=disabled,
             on_click=press,
             on_hover=hover,
             style=ft.ButtonStyle(

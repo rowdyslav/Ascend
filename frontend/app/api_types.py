@@ -10,6 +10,11 @@ type JsonObject = dict[str, JsonValue]
 class ApiError(RuntimeError):
     """Ошибка обращения к API с сообщением, понятным пользователю."""
 
+    def __init__(self, message: str, status: int | None = None, detail: JsonValue = None) -> None:
+        super().__init__(message)
+        self.status = status
+        self.detail = detail
+
 
 class APIModel(BaseModel):
     """Базовая Pydantic v2-модель для ответов API."""
@@ -229,6 +234,10 @@ class WorkoutSet(APIModel):
     set_number: int
     weight_kg: float
     reps: int
+    rir: int | None = None
+    rest_sec: int | None = None
+    is_warmup: bool = False
+    is_pr: bool = False
     one_rm: float = 0.0
     workout_date: str | None = None
 

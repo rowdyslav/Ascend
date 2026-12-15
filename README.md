@@ -3,14 +3,14 @@
 Мобильный трекер здоровья, тренировок и протокола. Бэкенд — FastAPI + MongoDB (Beanie),
 фронтенд — Flet. Без авторизации: один пользователь по умолчанию, создаётся при первом старте.
 
-- Фронтенд: https://rowdyslav.github.io/Ascend/ — **временно не поддерживается**: publish-скрипт статической сборки GitHub Pages/Pyodide ещё не содержит Uplink; поддерживаемые режимы запуска сейчас — **native и Docker** (передеплой Pages будет выполнен позже)
+- Фронтенд: https://rowdyslav.github.io/Ascend/ — **временно не поддерживается**: publish-зависимости статической сборки GitHub Pages/Pyodide ещё не содержат Uplink и flet-charts; поддерживаемые режимы запуска сейчас — **native и Docker** (передеплой Pages будет выполнен позже)
 - Бэкенд: https://backend-five-swart-37.vercel.app (Swagger: `/docs`)
 
 ## Стек
 
 - Python 3.14.11 (CPython), менеджер зависимостей [uv](https://docs.astral.sh/uv/) (локфайлы `uv.lock` закоммичены, версия закреплена в `.python-version`)
 - Backend: FastAPI 0.168.1 + Uvicorn 0.57.0, MongoDB 7 + Beanie 1.30.0 (Motor 3.7.1, PyMongo 4.20.3), Pydantic 2.14.4 + pydantic-settings 2.16.4
-- Frontend: Flet 1.1.4, строго асинхронный декларативный клиент Uplink 0.10.0 (`Consumer` + `AiohttpClient`, aiohttp 3.14.5), Pydantic 2.14.4 для моделей API, matplotlib 3.11.2 для графиков
+- Frontend: Flet 1.1.4, нативные интерактивные графики flet-charts 1.1.4 (Line/Bar/Pie и gradient donut), строго асинхронный декларативный клиент Uplink 0.10.0 (`Consumer` + `AiohttpClient`, aiohttp 3.14.5), Pydantic 2.14.4 для моделей API; matplotlib 3.11.2 — только для генерации PWA-иконок (`scripts/make_icons.py`)
 - Качество кода: Ruff и Pyright (`standard` с `useLibraryCodeForTypes = true`, 0 ошибок) — в backend запускаются изолированно через `uvx`, во frontend установлены в dev-группе (`ruff>=0.17.7` с `select = ["ALL"]`, `pyright>=1.1.414`)
 - Docker Compose: `api` (:8000), `frontend` (:8550), `mongo` (:27017); образы на `python:3.14.11-slim` + `ghcr.io/astral-sh/uv:latest` с cache mounts и отдельным слоем зависимостей до копирования кода
 
@@ -117,8 +117,8 @@ docker compose down -v && docker compose up --build
 > [!WARNING]
 > **Временно не поддерживается.** Статическая сборка GitHub Pages/Pyodide сейчас не поддерживается:
 > `frontend/scripts/github-pages-build.sh` и генерируемый publish `requirements.txt` ещё не содержат
-> Uplink (`uplink[aiohttp]`). Поддерживаемые режимы запуска фронтенда сейчас — **native и Docker**.
-> Передеплой GitHub Pages будет выполнен отдельно после добавления Uplink в publish-зависимости.
+> Uplink (`uplink[aiohttp]`) и `flet-charts`. Поддерживаемые режимы запуска фронтенда сейчас —
+> **native и Docker**. Передеплой GitHub Pages будет выполнен отдельно после адаптации publish-зависимостей.
 
 Существующий процесс сборки (будет адаптирован при передеплое): статический бандл собирается
 скриптом `frontend/scripts/github-pages-build.sh`. Он стейджит пакет `app/` + `assets/`
@@ -190,20 +190,24 @@ ascend/
 │   │   ├── api_client.py         # асинхронный фасад ApiClient поверх Uplink AiohttpClient
 │   │   ├── api_routes.py         # 35 маршрутов Uplink Consumer + response/error handlers
 │   │   ├── api_types.py          # Pydantic v2 модели APIModel и ApiError
-│   │   ├── components/           # bottom_nav, circular_progress, card, body_map, charts, loading
+│   │   ├── components/           # charts (flet-charts), inputs (pick_date), loading (Shimmer), sheets
 │   │   ├── screens/              # today, workouts, nutrition, protocol, analytics
-│   │   └── utils/                # async_loader (неблокирующая загрузка), constants, feedback, logger
+│   │   └── utils/                # async_loader (retry/submit_task), constants, feedback, logger
 │   ├── assets/                   # PWA-ассеты: index.html, manifest.json, icons/
-│   ├── scripts/                  # github-pages-build.sh (пока без Uplink), make_icons.py
+│   ├── scripts/                  # github-pages-build.sh (пока без Uplink/flet-charts), make_icons.py
 │   ├── build.sh                  # локальная сборка статики (временно не поддерживается)
 │   ├── .python-version           # Python 3.14.11
-│   ├── pyproject.toml            # зависимости (Uplink[aiohttp]) + dev ruff/pyright
+│   ├── pyproject.toml            # зависимости (Uplink[aiohttp], flet-charts) + dev ruff/pyright
 │   ├── uv.lock
 │   └── Dockerfile
 └── README.md
 ```
 
 ## Функциональность
+
+Во всех пяти разделах — плавные переходы, нативные графики `flet-charts` с подсказками
+и редкими подписями осей, skeleton-загрузка (Shimmer) с повтором при сбое сети,
+компактные сообщения об ошибках API и выбор даты «День/Месяц/Год» без сдвига часового пояса.
 
 - **Сегодня** — прогресс дня (кольцо), метрики (вес с Δ, сон, энергия, аппетит,
   настроение, самочувствие — тап открывает нижний лист со слайдером), питание
@@ -215,15 +219,15 @@ ascend/
 - **Питание** — цели дня по типу дня (training/rest/refeed), раскладка факт/цель/осталось/%,
   5 приёмов пищи, поиск продуктов с пересчётом нутриентов под порцию, вкладки
   «Избранные»/«Недавние», ручное создание продукта, рецепты, копирование приёмов
-  с произвольной даты, графики ккал/Б/Ж/У за 7/30/90 дней.
+  с произвольной даты, интерактивные графики ккал/Б/Ж/У за 7/30/90 дней.
 - **Протокол** — препараты по времени суток, быстрая отметка, форма приёма
   (доза + единица, время, для инъекций — зона/сторона/реакция), защита от дублей
   (окно 5 минут), остатки на складе, авто-ротация зон инъекций.
-- **Аналитика** — календарь месяца, вес (график + скользящие средние 7/30 дней + Δ),
-  тренировки (недельный тоннаж, топ упражнений по 1RM), питание (средние ккал/Б/Ж/У,
-  пирог макросов, дни выше лимита), протокол (недельное выполнение, топ пропусков,
-  предупреждения об остатках), анализы (маркеры с флагами low/normal/high,
-  ручной ввод анализов и маркеров).
+- **Аналитика** — календарь месяца, вес (линейный график + скользящие средние 7/30 дней + Δ),
+  тренировки (столбчатый график недельного тоннажа, топ упражнений по 1RM), питание
+  (средние ккал/Б/Ж/У, кольцевая диаграмма макросов, дни выше лимита), протокол
+  (недельное выполнение, топ пропусков, предупреждения об остатках), анализы
+  (маркеры с флагами low/normal/high, ручной ввод анализов и маркеров).
 
 ## iOS PWA
 

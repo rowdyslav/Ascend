@@ -48,44 +48,53 @@ from app.api_types import (
     Workout,
     WorkoutSet,
 )
+from app.utils.logger import logger
 
 
-def _error_detail(status: int, text: str) -> str:
+def _error_detail(status: int, text: str) -> tuple[str, JsonValue]:
     fallback = text or f"Ошибка API ({status})"
     if not text:
-        return fallback
+        return fallback, None
     try:
         payload: object = _json.loads(text)
     except ValueError:
-        return fallback
+        return fallback, None
     if not isinstance(payload, dict):
-        return str(payload) if payload else fallback
-    detail = payload.get("detail", fallback)
+        return (str(payload) if payload else fallback), None
+    detail = payload.get("detail")
     if isinstance(detail, dict):
         message = detail.get("message")
-        return str(message) if message is not None else str(detail)
+        return (str(message) if message is not None else str(detail)), detail
     if isinstance(detail, list):
         messages = [str(entry["msg"]) for entry in detail if isinstance(entry, dict) and "msg" in entry]
-        return "; ".join(messages) if messages else str(detail)
-    return str(detail)
+        return ("; ".join(messages) if messages else str(detail)), detail
+    return (str(detail) if detail is not None else fallback), detail
 
 
 @response_handler
 def _raise_for_status(response: aiohttp.ClientResponse) -> aiohttp.ClientResponse:
-    status: int = getattr(response, "status_code", 0)
+    status: int = getattr(response, "status_code", 0) or getattr(response, "status", 0)
     if 200 <= status < 300:
         return response
-    text: str = getattr(response, "text", "") or ""
-    raise ApiError(_error_detail(status, text))
+    raw_text: object = getattr(response, "text", "")
+    body = raw_text() if callable(raw_text) else raw_text
+    message, detail = _error_detail(status, body if isinstance(body, str) else "")
+    raise ApiError(message, status=status or None, detail=detail)
 
 
 @error_handler
 def _map_client_error(exc_type: type[BaseException], exc_val: BaseException, exc_tb: TracebackType | None) -> None:
-    if isinstance(exc_val, aiohttp.ClientError):
-        msg = f"Нет соединения с API: {exc_val}"
-        raise ApiError(msg) from exc_val
     if isinstance(exc_val, TimeoutError):
-        msg = "Таймаут соединения с API"
+        logger.warning("API timeout: %s", exc_val)
+        msg = "Таймаут соединения с API. Попробуйте ещё раз."
+        raise ApiError(msg) from exc_val
+    if isinstance(exc_val, aiohttp.ClientConnectorError):
+        logger.warning("API connection failed: %s", exc_val)
+        msg = "Нет соединения с сервером. Проверьте интернет или доступность API."
+        raise ApiError(msg) from exc_val
+    if isinstance(exc_val, aiohttp.ClientError):
+        logger.warning("API client error: %s", exc_val)
+        msg = "Ошибка соединения с API. Попробуйте ещё раз."
         raise ApiError(msg) from exc_val
 
 
@@ -112,7 +121,7 @@ class AscendApiRouter(Consumer):
 
     @returns.json()
     @json()
-    @post("/days/{day_date}/close", args={"day_date": Path, "payload": Body})
+    @post("/days/{day_date}/close", args={"day_date": Path, "payload": Body(dict)})
     async def close_day(self, day_date: str, payload: Mapping[str, JsonValue]) -> DayInfo:
         """Закрытие дня с необязательной причиной."""
         raise NotImplementedError
@@ -129,7 +138,7 @@ class AscendApiRouter(Consumer):
 
     @returns.json()
     @json()
-    @post("/body-metrics", args={"payload": Body})
+    @post("/body-metrics", args={"payload": Body(dict)})
     async def save_metric(self, payload: Mapping[str, JsonValue]) -> BodyMetric:
         """Создание или обновление метрик за дату."""
         raise NotImplementedError
@@ -142,7 +151,7 @@ class AscendApiRouter(Consumer):
 
     @returns.json()
     @json()
-    @post("/workouts", args={"payload": Body})
+    @post("/workouts", args={"payload": Body(dict)})
     async def create_workout(self, payload: Mapping[str, JsonValue]) -> Workout:
         """Создание тренировки."""
         raise NotImplementedError
@@ -161,7 +170,7 @@ class AscendApiRouter(Consumer):
 
     @returns.json()
     @json()
-    @post("/workouts/{workout_id}/sets", args={"workout_id": Path, "payload": Body})
+    @post("/workouts/{workout_id}/sets", args={"workout_id": Path, "payload": Body(dict)})
     async def create_set(self, workout_id: str, payload: Mapping[str, JsonValue]) -> WorkoutSet:
         """Добавление подхода к тренировке."""
         raise NotImplementedError
@@ -186,7 +195,7 @@ class AscendApiRouter(Consumer):
 
     @returns.json()
     @json()
-    @post("/foods", args={"payload": Body})
+    @post("/foods", args={"payload": Body(dict)})
     async def create_food(self, payload: Mapping[str, JsonValue]) -> Food:
         """Создание продукта."""
         raise NotImplementedError
@@ -199,7 +208,7 @@ class AscendApiRouter(Consumer):
 
     @returns.json()
     @json()
-    @post("/meals", args={"payload": Body})
+    @post("/meals", args={"payload": Body(dict)})
     async def create_meal(self, payload: Mapping[str, JsonValue]) -> Meal:
         """Создание приёма пищи."""
         raise NotImplementedError
@@ -212,7 +221,7 @@ class AscendApiRouter(Consumer):
 
     @returns.json()
     @json()
-    @post("/meals/{meal_id}/entries", args={"meal_id": Path, "payload": Body})
+    @post("/meals/{meal_id}/entries", args={"meal_id": Path, "payload": Body(dict)})
     async def add_entry(self, meal_id: str, payload: Mapping[str, JsonValue]) -> FoodEntry:
         """Добавление продукта в приём пищи."""
         raise NotImplementedError
@@ -231,14 +240,14 @@ class AscendApiRouter(Consumer):
 
     @returns.json()
     @json()
-    @post("/protocol/items", args={"payload": Body})
+    @post("/protocol/items", args={"payload": Body(dict)})
     async def create_protocol_item(self, payload: Mapping[str, JsonValue]) -> ProtocolItem:
         """Создание элемента протокола."""
         raise NotImplementedError
 
     @returns.json()
     @json()
-    @put("/protocol/items/{item_id}", args={"item_id": Path, "payload": Body})
+    @put("/protocol/items/{item_id}", args={"item_id": Path, "payload": Body(dict)})
     async def update_protocol_item(self, item_id: str, payload: Mapping[str, JsonValue]) -> ProtocolItem:
         """Обновление элемента протокола."""
         raise NotImplementedError
@@ -255,7 +264,7 @@ class AscendApiRouter(Consumer):
 
     @returns.json()
     @json()
-    @post("/protocol/items/{item_id}/log", args={"item_id": Path, "payload": Body})
+    @post("/protocol/items/{item_id}/log", args={"item_id": Path, "payload": Body(dict)})
     async def log_dose(self, item_id: str, payload: Mapping[str, JsonValue]) -> DoseLog:
         """Отметка приёма препарата."""
         raise NotImplementedError
@@ -322,14 +331,14 @@ class AscendApiRouter(Consumer):
 
     @returns.json()
     @json()
-    @post("/lab/tests", args={"payload": Body})
+    @post("/lab/tests", args={"payload": Body(dict)})
     async def create_lab_test(self, payload: Mapping[str, JsonValue]) -> LabTest:
         """Создание анализа."""
         raise NotImplementedError
 
     @returns.json()
     @json()
-    @post("/lab/tests/{test_id}/markers", args={"test_id": Path, "payload": Body})
+    @post("/lab/tests/{test_id}/markers", args={"test_id": Path, "payload": Body(dict)})
     async def add_lab_marker(self, test_id: str, payload: Mapping[str, JsonValue]) -> LabMarker:
         """Добавление маркера к анализу."""
         raise NotImplementedError

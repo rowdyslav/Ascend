@@ -132,6 +132,7 @@ version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
     { name = "flet" },
+    { name = "flet-charts" },
     { name = "flet-cli" },
     { name = "flet-desktop" },
     { name = "flet-web" },
@@ -148,6 +149,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "flet", specifier = "==1.1.4" },
+    { name = "flet-charts", specifier = "==1.1.4" },
     { name = "flet-cli", specifier = "==1.1.4" },
     { name = "flet-desktop", specifier = "==1.1.4" },
     { name = "flet-web", specifier = "==1.1.4" },
@@ -373,6 +375,18 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/94/00/5b36a428fff1741c6e0fe0d0f468a3693214fa7660ee6d736b4050e6dc3d/flet-1.1.4.tar.gz", hash = "sha256:8d3bd112c32bad3e7688055f9c40b2fb03ae33b0bf7377d7143a8613a8de98b1", size = 633012, upload-time = "2026-11-26T20:42:45.365Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/2c/df/2c008cbf8a2998c59c7d7e3ed4f2f8f0640ea3a9a9f0eb6a1ac57cca2e71/flet-1.1.4-py3-none-any.whl", hash = "sha256:5b561830fe4170fca52868865f4f4206a0c57340ccdc1e5424bebcff5e7beca0", size = 667579, upload-time = "2026-11-26T20:42:43.992Z" },
+]
+
+[[package]]
+name = "flet-charts"
+version = "1.1.4"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "flet" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/89/12/955ea999c7cd034642b97bb985c90f7c20d69025313d91cdaed0cf44eb08/flet_charts-1.1.4.tar.gz", hash = "sha256:62aa813c965235cfcc011b5a80c31bdaf2ada358cecb489bff06003e9a968d4f", size = 58122, upload-time = "2026-11-26T20:43:07.357Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/b0/21/e9426a108646f2181666f9d5c93f549cae96708e9ba5661a4d20232b3810/flet_charts-1.1.4-py3-none-any.whl", hash = "sha256:0545158eea866101a378eab7d3fdd752d0abe5b30714d8195166d626c9e28e09", size = 77806, upload-time = "2026-11-26T20:43:06.563Z" },
 ]
 
 [[package]]

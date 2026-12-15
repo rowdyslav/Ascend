@@ -23,17 +23,27 @@ def main(page: ft.Page) -> None:
 
     body = ft.Container(expand=True)
     nav_slot = ft.Container()
+    switcher = ft.AnimatedSwitcher(
+        content=ft.Container(content=body, key="tab-0", expand=True),
+        expand=True,
+        duration=180,
+        transition=ft.AnimatedSwitcherTransition.FADE,
+    )
 
     def navigate(target: int) -> None:
-        nonlocal index
-        index = target
-        body.content = SCREENS[target](page, api, navigate)
-        nav_slot.content = bottom_nav(target, navigate)
+        nonlocal body, index
+        if target == index:
+            body.content = SCREENS[target](page, api, navigate)
+        else:
+            index = target
+            body = ft.Container(content=SCREENS[target](page, api, navigate), expand=True)
+            switcher.content = ft.Container(content=body, key=f"tab-{target}", expand=True)
+            nav_slot.content = bottom_nav(target, navigate)
         page.update()
 
-    nav_slot.content = bottom_nav(index, navigate)
     body.content = SCREENS[0](page, api, navigate)
-    page.add(ft.Column([body, nav_slot], expand=True, spacing=0))
+    nav_slot.content = bottom_nav(index, navigate)
+    page.add(ft.Column([switcher, nav_slot], expand=True, spacing=0))
 
 
 if __name__ == "__main__":

@@ -17,6 +17,21 @@ GOAL_MULTIPLIERS: dict[str, dict[str, float]] = {
 
 STOCK_WARNING_THRESHOLD = 7
 
+MONTHS_RU = [
+    "Январь",
+    "Февраль",
+    "Март",
+    "Апрель",
+    "Май",
+    "Июнь",
+    "Июль",
+    "Август",
+    "Сентябрь",
+    "Октябрь",
+    "Ноябрь",
+    "Декабрь",
+]
+
 
 def goals_for(day_type: str) -> dict[str, float]:
     """Nutrition goals scaled by the day type (training/rest/refeed/custom)."""
