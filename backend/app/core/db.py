@@ -1,15 +1,21 @@
 import asyncio
-import datetime as _datetime
+from datetime import time
 
-from beanie import PydanticObjectId, init_beanie
+from beanie import PydanticObjectId, init_beanie  # pyright: ignore[reportUnknownVariableType]
 from beanie.odm.utils.encoder import DEFAULT_CUSTOM_ENCODERS
 from motor.motor_asyncio import AsyncIOMotorClient
+from pymongo.errors import PyMongoError
 
 from app.core.config import get_settings
 from app.models import ALL_MODELS, User
+from app.services.common import JSONValue
 from app.services.seed import seed_database
 
-_client: AsyncIOMotorClient | None = None
+DB_CONNECT_ATTEMPTS = 20
+
+
+def _encode_time(value: time) -> str:
+    return value.strftime("%H:%M:%S")
 
 
 def configure_encoders() -> None:
@@ -21,30 +27,30 @@ def configure_encoders() -> None:
     WARNING: this mutates a beanie-internal dict (DEFAULT_CUSTOM_ENCODERS).
     On every beanie upgrade, verify that time fields still round-trip correctly.
     """
-    DEFAULT_CUSTOM_ENCODERS[_datetime.time] = lambda value: value.strftime("%H:%M:%S")
+    DEFAULT_CUSTOM_ENCODERS[time] = _encode_time
 
 
-async def init_db() -> None:
-    global _client
+async def init_db() -> AsyncIOMotorClient[dict[str, JSONValue]]:
     settings = get_settings()
     configure_encoders()
-    _client = AsyncIOMotorClient(settings.mongodb_uri, serverSelectionTimeoutMS=3000, tz_aware=True)
-    # Compose can need a few seconds before Mongo begins accepting connections.
-    for attempt in range(20):
+    client: AsyncIOMotorClient[dict[str, JSONValue]] = AsyncIOMotorClient(
+        settings.mongodb_uri, serverSelectionTimeoutMS=3000, tz_aware=True
+    )
+    for attempt in range(1, DB_CONNECT_ATTEMPTS + 1):
         try:
-            await _client.admin.command("ping")
+            await client.admin.command("ping")
             break
-        except Exception:
-            if attempt == 19:
+        except PyMongoError:
+            if attempt == DB_CONNECT_ATTEMPTS:
                 raise
             await asyncio.sleep(1)
-    await init_beanie(database=_client[settings.mongodb_db], document_models=ALL_MODELS)
+    await init_beanie(database=client[settings.mongodb_db], document_models=ALL_MODELS)
     user_id = PydanticObjectId(settings.default_user_id)
     if not await User.get(user_id):
         await User(id=user_id, name="ASCEND User").insert()
     await seed_database(user_id)
+    return client
 
 
-async def close_db() -> None:
-    if _client is not None:
-        _client.close()
+def close_db(client: AsyncIOMotorClient[dict[str, JSONValue]]) -> None:
+    client.close()

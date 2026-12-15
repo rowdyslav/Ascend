@@ -1,8 +1,9 @@
 from datetime import date, time
-from typing import Optional
+from typing import ClassVar
 
 from beanie import Document, PydanticObjectId
-from pymongo import IndexModel, ASCENDING
+from pydantic import Field
+from pymongo import ASCENDING, IndexModel
 
 
 class ProtocolItem(Document):
@@ -11,19 +12,19 @@ class ProtocolItem(Document):
     category: str
     planned_dose_value: float
     planned_dose_unit: str
-    schedule_times: list[time] = []
-    weekdays: list[int] = []
-    route: Optional[str] = None
-    default_site: Optional[str] = None
+    schedule_times: list[time] = Field(default_factory=list[time])
+    weekdays: list[int] = Field(default_factory=list[int])
+    route: str | None = None
+    default_site: str | None = None
     start_date: date
-    end_date: Optional[date] = None
-    stock_remaining: Optional[float] = None
+    end_date: date | None = None
+    stock_remaining: float | None = None
     is_required: bool = True
     archived: bool = False
 
     class Settings:
         name = "protocol_items"
-        indexes = ["user_id"]
+        indexes: ClassVar[list[IndexModel | str]] = ["user_id"]
 
 
 class DoseLog(Document):
@@ -34,12 +35,14 @@ class DoseLog(Document):
     actual_dose_value: float
     actual_dose_unit: str
     status: str = "taken"
-    site: Optional[str] = None
-    side: Optional[str] = None
-    reaction: Optional[str] = None
-    comment: Optional[str] = None
+    site: str | None = None
+    side: str | None = None
+    reaction: str | None = None
+    comment: str | None = None
     confirmed: bool = True
 
     class Settings:
         name = "dose_logs"
-        indexes = [IndexModel([("item_id", ASCENDING), ("date", ASCENDING), ("time", ASCENDING)])]
+        indexes: ClassVar[list[IndexModel | str]] = [
+            IndexModel([("item_id", ASCENDING), ("date", ASCENDING), ("time", ASCENDING)])
+        ]

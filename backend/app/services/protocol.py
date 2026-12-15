@@ -29,7 +29,5 @@ def expected_doses_for(item: ProtocolItem, date_from: date, date_to: date) -> in
     if days < 1:
         return 0
     return sum(
-        1
-        for offset in range(days)
-        if item.is_required and item_is_due(item, date_from + timedelta(days=offset))
+        1 for offset in range(days) if item.is_required and item_is_due(item, date_from + timedelta(days=offset))
     )

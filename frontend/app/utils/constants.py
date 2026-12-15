@@ -1,9 +1,16 @@
 """Shared frontend constants: nutrition goals, day-type multipliers, thresholds."""
 
-BASE_GOALS = {"kcal": 2600, "protein_g": 180, "fat_g": 80, "carbs_g": 300, "fiber_g": 30, "water_ml": 2500}
+BASE_GOALS: dict[str, float] = {
+    "kcal": 2600,
+    "protein_g": 180,
+    "fat_g": 80,
+    "carbs_g": 300,
+    "fiber_g": 30,
+    "water_ml": 2500,
+}
 
 # Per-day-type multipliers applied on top of BASE_GOALS.
-GOAL_MULTIPLIERS = {
+GOAL_MULTIPLIERS: dict[str, dict[str, float]] = {
     "rest": {"kcal": 0.85},
     "refeed": {"kcal": 1.1, "carbs_g": 1.25},
 }

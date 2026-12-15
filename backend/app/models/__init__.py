@@ -1,10 +1,43 @@
-from .user import User
-from .day import Day
-from .body_metric import BodyMetric
-from .workout import Exercise, Workout, WorkoutSet
-from .nutrition import Nutrients, Food, Meal, FoodEntry
-from .protocol import ProtocolItem, DoseLog
-from .lab import LabTest, LabMarker
+from beanie import Document
 
-# Nutrients is an embedded document and must not be registered with init_beanie.
-ALL_MODELS = [User, Day, BodyMetric, Exercise, Workout, WorkoutSet, Food, Meal, FoodEntry, ProtocolItem, DoseLog, LabTest, LabMarker]
+from app.models.body_metric import BodyMetric
+from app.models.day import Day
+from app.models.lab import LabMarker, LabTest
+from app.models.nutrition import Food, FoodEntry, Meal, Nutrients
+from app.models.protocol import DoseLog, ProtocolItem
+from app.models.user import User
+from app.models.workout import Exercise, Workout, WorkoutSet
+
+__all__ = [
+    "ALL_MODELS",
+    "BodyMetric",
+    "Day",
+    "DoseLog",
+    "Exercise",
+    "Food",
+    "FoodEntry",
+    "LabMarker",
+    "LabTest",
+    "Meal",
+    "Nutrients",
+    "ProtocolItem",
+    "User",
+    "Workout",
+    "WorkoutSet",
+]
+
+ALL_MODELS: list[type[Document]] = [
+    User,
+    Day,
+    BodyMetric,
+    Exercise,
+    Workout,
+    WorkoutSet,
+    Food,
+    Meal,
+    FoodEntry,
+    ProtocolItem,
+    DoseLog,
+    LabTest,
+    LabMarker,
+]

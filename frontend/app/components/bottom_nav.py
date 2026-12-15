@@ -8,6 +8,8 @@ the only contract change is that `on_change` now receives the tab index (int)
 instead of a ControlEvent — main.py was updated accordingly.
 """
 
+from collections.abc import Callable
+
 import flet as ft
 
 from app.theme import ACCENT, BG, BORDER, BOTTOM_NAV_CONTENT_HEIGHT, TEXT_SECONDARY
@@ -21,30 +23,37 @@ TABS = [
 ]
 
 
-def BottomNav(active_index: int, on_change) -> ft.Control:
-    items = []
+def BottomNav(active_index: int, on_change: Callable[[int], None]) -> ft.Control:
+    items: list[ft.Control] = []
     for index, (icon, active_icon, label) in enumerate(TABS):
         active = index == active_index
-        items.append(ft.Container(
-            content=ft.Column([
-                ft.Icon(
-                    active_icon if active else icon,
-                    size=24,
-                    color=ACCENT if active else TEXT_SECONDARY,
+        items.append(
+            ft.Container(
+                content=ft.Column(
+                    [
+                        ft.Icon(
+                            active_icon if active else icon,
+                            size=24,
+                            color=ACCENT if active else TEXT_SECONDARY,
+                        ),
+                        ft.Text(
+                            label,
+                            size=11,
+                            weight=ft.FontWeight.W_600 if active else ft.FontWeight.W_500,
+                            color=ACCENT if active else TEXT_SECONDARY,
+                        ),
+                    ],
+                    spacing=4,
+                    horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                    tight=True,
                 ),
-                ft.Text(
-                    label,
-                    size=11,
-                    weight=ft.FontWeight.W_600 if active else ft.FontWeight.W_500,
-                    color=ACCENT if active else TEXT_SECONDARY,
-                ),
-            ], spacing=4, horizontal_alignment=ft.CrossAxisAlignment.CENTER, tight=True),
-            expand=True,
-            height=BOTTOM_NAV_CONTENT_HEIGHT,
-            alignment=ft.Alignment.CENTER,
-            on_click=lambda _, idx=index: on_change(idx),
-            ink=True,
-        ))
+                expand=True,
+                height=BOTTOM_NAV_CONTENT_HEIGHT,
+                alignment=ft.Alignment.CENTER,
+                on_click=lambda _, idx=index: on_change(idx),
+                ink=True,
+            )
+        )
     return ft.SafeArea(
         avoid_intrusions_top=False,
         content=ft.Container(
@@ -55,6 +64,6 @@ def BottomNav(active_index: int, on_change) -> ft.Control:
     )
 
 
-def bottom_nav(selected: int, on_change) -> ft.Control:
+def bottom_nav(selected: int, on_change: Callable[[int], None]) -> ft.Control:
     """Legacy-compatible factory for the new iOS-style tab bar."""
     return BottomNav(selected, on_change)

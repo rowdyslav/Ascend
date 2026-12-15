@@ -1,10 +1,12 @@
 """Request/response DTOs used by the ASCEND API."""
-from datetime import date, time as Time
-from typing import Optional
+
+from datetime import date, time
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.models.nutrition import Nutrients
+
+type TimeOfDay = time
 
 
 class DTO(BaseModel):
@@ -12,24 +14,24 @@ class DTO(BaseModel):
 
 
 class DayCloseIn(DTO):
-    reason: Optional[str] = None
+    reason: str | None = None
 
 
 class BodyMetricIn(DTO):
     date: date
     weight_kg: float
-    sleep_hours: Optional[float] = Field(default=None, ge=0, le=24)
-    sleep_quality: Optional[int] = Field(default=None, ge=1, le=10)
-    wellbeing: Optional[int] = Field(default=None, ge=1, le=10)
-    energy: Optional[int] = Field(default=None, ge=1, le=10)
-    appetite: Optional[int] = Field(default=None, ge=1, le=10)
-    mood: Optional[int] = Field(default=None, ge=1, le=10)
+    sleep_hours: float | None = Field(default=None, ge=0, le=24)
+    sleep_quality: int | None = Field(default=None, ge=1, le=10)
+    wellbeing: int | None = Field(default=None, ge=1, le=10)
+    energy: int | None = Field(default=None, ge=1, le=10)
+    appetite: int | None = Field(default=None, ge=1, le=10)
+    mood: int | None = Field(default=None, ge=1, le=10)
 
 
 class ExerciseIn(DTO):
     name: str
     muscle_group: str
-    equipment: Optional[str] = None
+    equipment: str | None = None
 
 
 class WorkoutIn(DTO):
@@ -37,24 +39,24 @@ class WorkoutIn(DTO):
     name: str
     is_rest_day: bool = False
     completed: bool = False
-    duration_min: Optional[int] = None
-    difficulty: Optional[int] = Field(default=None, ge=1, le=10)
-    pump: Optional[int] = Field(default=None, ge=1, le=10)
-    energy_level: Optional[int] = Field(default=None, ge=1, le=10)
-    pain: Optional[bool] = None
-    comment: Optional[str] = None
+    duration_min: int | None = None
+    difficulty: int | None = Field(default=None, ge=1, le=10)
+    pump: int | None = Field(default=None, ge=1, le=10)
+    energy_level: int | None = Field(default=None, ge=1, le=10)
+    pain: bool | None = None
+    comment: str | None = None
 
 
 class WorkoutUpdate(DTO):
-    name: Optional[str] = None
-    is_rest_day: Optional[bool] = None
-    completed: Optional[bool] = None
-    duration_min: Optional[int] = None
-    difficulty: Optional[int] = Field(default=None, ge=1, le=10)
-    pump: Optional[int] = Field(default=None, ge=1, le=10)
-    energy_level: Optional[int] = Field(default=None, ge=1, le=10)
-    pain: Optional[bool] = None
-    comment: Optional[str] = None
+    name: str | None = None
+    is_rest_day: bool | None = None
+    completed: bool | None = None
+    duration_min: int | None = None
+    difficulty: int | None = Field(default=None, ge=1, le=10)
+    pump: int | None = Field(default=None, ge=1, le=10)
+    energy_level: int | None = Field(default=None, ge=1, le=10)
+    pain: bool | None = None
+    comment: str | None = None
 
 
 class WorkoutSetIn(DTO):
@@ -63,21 +65,21 @@ class WorkoutSetIn(DTO):
     set_number: int = 1
     weight_kg: float = Field(ge=0)
     reps: int = Field(ge=1)
-    rir: Optional[int] = Field(default=None, ge=0, le=10)
-    rpe: Optional[float] = Field(default=None, ge=1, le=10)
-    rest_sec: Optional[int] = Field(default=None, ge=0)
-    tempo: Optional[str] = None
+    rir: int | None = Field(default=None, ge=0, le=10)
+    rpe: float | None = Field(default=None, ge=1, le=10)
+    rest_sec: int | None = Field(default=None, ge=0)
+    tempo: str | None = None
     is_warmup: bool = False
     is_failure: bool = False
     is_dropset: bool = False
     is_superset: bool = False
-    comment: Optional[str] = None
+    comment: str | None = None
 
 
 class FoodIn(DTO):
     name: str
-    brand: Optional[str] = None
-    barcode: Optional[str] = None
+    brand: str | None = None
+    barcode: str | None = None
     per_100g: Nutrients
     source: str = "manual"
 
@@ -97,50 +99,50 @@ class ProtocolItemIn(DTO):
     category: str
     planned_dose_value: float = Field(ge=0)
     planned_dose_unit: str
-    schedule_times: list[Time] = []
-    weekdays: list[int] = []
-    route: Optional[str] = None
-    default_site: Optional[str] = None
+    schedule_times: list[TimeOfDay] = Field(default_factory=list[TimeOfDay])
+    weekdays: list[int] = Field(default_factory=list[int])
+    route: str | None = None
+    default_site: str | None = None
     start_date: date
-    end_date: Optional[date] = None
-    stock_remaining: Optional[float] = None
+    end_date: date | None = None
+    stock_remaining: float | None = None
     is_required: bool = True
     archived: bool = False
 
 
 class ProtocolItemUpdate(DTO):
-    name: Optional[str] = None
-    category: Optional[str] = None
-    planned_dose_value: Optional[float] = None
-    planned_dose_unit: Optional[str] = None
-    schedule_times: Optional[list[Time]] = None
-    weekdays: Optional[list[int]] = None
-    route: Optional[str] = None
-    default_site: Optional[str] = None
-    start_date: Optional[date] = None
-    end_date: Optional[date] = None
-    stock_remaining: Optional[float] = None
-    is_required: Optional[bool] = None
-    archived: Optional[bool] = None
+    name: str | None = None
+    category: str | None = None
+    planned_dose_value: float | None = None
+    planned_dose_unit: str | None = None
+    schedule_times: list[TimeOfDay] | None = None
+    weekdays: list[int] | None = None
+    route: str | None = None
+    default_site: str | None = None
+    start_date: date | None = None
+    end_date: date | None = None
+    stock_remaining: float | None = None
+    is_required: bool | None = None
+    archived: bool | None = None
 
 
 class DoseLogIn(DTO):
-    actual_dose_value: Optional[float] = None
-    actual_dose_unit: Optional[str] = None
-    time: Optional[Time] = None
+    actual_dose_value: float | None = None
+    actual_dose_unit: str | None = None
+    time: TimeOfDay | None = None
     status: str = "taken"
-    site: Optional[str] = None
-    side: Optional[str] = None
-    reaction: Optional[str] = None
-    comment: Optional[str] = None
+    site: str | None = None
+    side: str | None = None
+    reaction: str | None = None
+    comment: str | None = None
     confirmed: bool = True
     force_duplicate: bool = False
 
 
 class LabTestIn(DTO):
     date: date
-    panel_name: Optional[str] = None
-    lab: Optional[str] = None
+    panel_name: str | None = None
+    lab: str | None = None
 
 
 class LabMarkerIn(DTO):
@@ -148,8 +150,8 @@ class LabMarkerIn(DTO):
     name: str
     value: float
     unit: str
-    ref_min: Optional[float] = None
-    ref_max: Optional[float] = None
+    ref_min: float | None = None
+    ref_max: float | None = None
 
 
 class LabCompareIn(DTO):

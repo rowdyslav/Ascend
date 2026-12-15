@@ -8,6 +8,8 @@ style.
 """
 
 import asyncio
+from collections.abc import Callable
+from contextlib import suppress
 
 import flet as ft
 
@@ -25,7 +27,7 @@ def _btn_shape() -> ft.RoundedRectangleBorder:
     return ft.RoundedRectangleBorder(radius=RADII_MD)
 
 
-def _page_or_none(control: ft.Control):
+def _page_or_none(control: ft.Control) -> ft.Page | None:
     try:
         return control.page
     except RuntimeError:
@@ -34,16 +36,17 @@ def _page_or_none(control: ft.Control):
 
 def _safe_update(control: ft.Control) -> None:
     """Update a control that may already be detached (never raise here)."""
-    try:
+    with suppress(RuntimeError):
         control.update()
-    except RuntimeError:
-        pass
 
 
-def _pressable(button: ft.Control, on_click) -> ft.Control:
+def _pressable[T: (ft.Button, ft.OutlinedButton, ft.IconButton)](
+    on_click: Callable[[ft.Event[T]], object],
+    build: Callable[[Callable[[ft.Event[T]], None], Callable[[ft.Event[T]], None]], T],
+) -> T:
     """Wire opacity press feedback + desktop hover onto any button control."""
 
-    def press(e: ft.ControlEvent) -> None:
+    def press(e: ft.Event[T]) -> None:
         button.opacity = PRESS_OPACITY
         _safe_update(button)
 
@@ -57,73 +60,99 @@ def _pressable(button: ft.Control, on_click) -> ft.Control:
             page.run_task(restore)
         else:
             button.opacity = 1.0
-        if on_click is not None:
-            on_click(e)
+        on_click(e)
 
-    def hover(e: ft.ControlEvent) -> None:
+    def hover(e: ft.Event[T]) -> None:
         button.opacity = HOVER_OPACITY if e.data == "true" else 1.0
         _safe_update(button)
 
-    button.on_click = press
-    button.on_hover = hover
+    button = build(press, hover)
     button.animate_opacity = 200
     return button
 
 
-def PrimaryButton(text: str, on_click, expand: bool = False, icon: str | None = None,
-                  height: int = 52, disabled: bool = False) -> ft.Button:
-    button = ft.Button(
-        content=text,
-        icon=icon,
-        expand=expand,
-        height=height,
-        disabled=disabled,
-        style=ft.ButtonStyle(
-            bgcolor=ACCENT,
-            color=COLORS["bg_primary"],
-            shape=_btn_shape(),
-            text_style=ft.TextStyle(size=15, weight=ft.FontWeight.W_600),
-            padding=ft.Padding.symmetric(horizontal=20, vertical=0),
+def PrimaryButton(
+    text: str,
+    on_click: Callable[[ft.Event[ft.Button]], object],
+    expand: bool = False,
+    icon: ft.IconData | None = None,
+    height: int = 52,
+    disabled: bool = False,
+) -> ft.Button:
+    return _pressable(
+        on_click,
+        lambda press, hover: ft.Button(
+            content=text,
+            icon=icon,
+            expand=expand,
+            height=height,
+            disabled=disabled,
+            on_click=press,
+            on_hover=hover,
+            style=ft.ButtonStyle(
+                bgcolor=ACCENT,
+                color=COLORS["bg_primary"],
+                shape=_btn_shape(),
+                text_style=ft.TextStyle(size=15, weight=ft.FontWeight.W_600),
+                padding=ft.Padding.symmetric(horizontal=20, vertical=0),
+            ),
         ),
     )
-    return _pressable(button, on_click)
 
 
-def SecondaryButton(text: str, on_click, icon: str | None = None,
-                    expand: bool = False, height: int = 48) -> ft.OutlinedButton:
-    button = ft.OutlinedButton(
-        content=text,
-        icon=icon,
-        expand=expand,
-        height=height,
-        style=ft.ButtonStyle(
-            color=TEXT,
-            side=ft.BorderSide(1, BORDER),
-            shape=_btn_shape(),
-            text_style=ft.TextStyle(size=15, weight=ft.FontWeight.W_500),
-            padding=ft.Padding.symmetric(horizontal=16, vertical=0),
+def SecondaryButton(
+    text: str,
+    on_click: Callable[[ft.Event[ft.OutlinedButton]], object],
+    icon: ft.IconData | None = None,
+    expand: bool = False,
+    height: int = 48,
+) -> ft.OutlinedButton:
+    return _pressable(
+        on_click,
+        lambda press, hover: ft.OutlinedButton(
+            content=text,
+            icon=icon,
+            expand=expand,
+            height=height,
+            on_click=press,
+            on_hover=hover,
+            style=ft.ButtonStyle(
+                color=TEXT,
+                side=ft.BorderSide(1, BORDER),
+                shape=_btn_shape(),
+                text_style=ft.TextStyle(size=15, weight=ft.FontWeight.W_500),
+                padding=ft.Padding.symmetric(horizontal=16, vertical=0),
+            ),
         ),
     )
-    return _pressable(button, on_click)
 
 
-def IconButton(icon: str, on_click, size: int = 44, bg: str = COLORS["bg_tertiary"],
-               color: str = TEXT, icon_size: int = 20) -> ft.IconButton:
+def IconButton(
+    icon: ft.IconData,
+    on_click: Callable[[ft.Event[ft.IconButton]], object],
+    size: int = 44,
+    bg: str = COLORS["bg_tertiary"],
+    color: str = TEXT,
+    icon_size: int = 20,
+) -> ft.IconButton:
     """Round icon button; 44 dp default matches the Apple HIG minimum."""
-    button = ft.IconButton(
-        icon=icon,
-        icon_size=icon_size,
-        icon_color=color,
-        width=size,
-        height=size,
-        style=ft.ButtonStyle(
-            shape=ft.CircleBorder(),
-            bgcolor=bg,
-            padding=0,
+    return _pressable(
+        on_click,
+        lambda press, hover: ft.IconButton(
+            icon=icon,
+            icon_size=icon_size,
+            icon_color=color,
+            width=size,
+            height=size,
+            on_click=press,
+            on_hover=hover,
+            style=ft.ButtonStyle(
+                shape=ft.CircleBorder(),
+                bgcolor=bg,
+                padding=0,
+            ),
         ),
     )
-    return _pressable(button, on_click)
 
 
-# Non-shadowing alias for imports next to ft.IconButton.
 AppIconButton = IconButton

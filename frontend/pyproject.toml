@@ -8,8 +8,106 @@ dependencies = [
     "flet-cli==1.1.4",
     "flet-web==1.1.4",
     "flet-desktop==1.1.4",
-    "httpx>=0.29.0,<1.0",
+    "httpx>=0.27.2,<0.28.0",
     "matplotlib>=3.11.2,<4.0",
+    "sensei==0.1.1.post3",
 ]
 
 [tool.uv]
+# shortcut: flet 1.1.4 declares httpx>=0.28.1 on native while sensei 0.1.1.post3
+# pins httpx<0.28.0; flet uses httpx only in flet/auth (compatible with 0.27.2),
+# so uv pip check reports a metadata mismatch until sensei relaxes its httpx pin.
+override-dependencies = [
+    "httpx>=0.27.2,<0.28.0",
+]
+
+[dependency-groups]
+dev = [
+    "pyright>=1.1.414",
+    "ruff>=0.17.7",
+]
+
+[tool.ruff]
+target-version = "py314"
+line-length = 120
+src = ["app"]
+
+[tool.ruff.lint]
+select = [
+    "A",
+    "ANN",
+    "ASYNC",
+    "B",
+    "C4",
+    "E4",
+    "E7",
+    "E9",
+    "F",
+    "FLY",
+    "FURB",
+    "G",
+    "I",
+    "ISC",
+    "LOG",
+    "N",
+    "PERF",
+    "PIE",
+    "PLC",
+    "PLE",
+    "PLW",
+    "PTH",
+    "Q",
+    "RET",
+    "RUF",
+    "SIM",
+    "T20",
+    "UP",
+    "W",
+    "YTT",
+]
+ignore = [
+    "E501",
+    "N802",
+    "N803",
+]
+allowed-confusables = [
+    "а",
+    "А",
+    "б",
+    "В",
+    "г",
+    "е",
+    "К",
+    "М",
+    "Н",
+    "О",
+    "р",
+    "с",
+    "С",
+    "у",
+    "У",
+    "–",
+    "×",
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["app"]
+combine-as-imports = true
+
+[tool.ruff.lint.flake8-annotations]
+mypy-init-return = true
+suppress-dummy-args = true
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+
+[tool.pyright]
+include = ["app"]
+typeCheckingMode = "strict"
+pythonVersion = "3.14"
+venvPath = "."
+venv = ".venv"
+executionEnvironments = [
+    { root = "app", extraPaths = ["."] },
+]

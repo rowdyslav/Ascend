@@ -1,17 +1,24 @@
+from collections.abc import Callable
+
 import flet as ft
 
 from app.theme import COLORS, RADIUS
 
 
 def section_title(title: str, action: ft.Control | None = None) -> ft.Row:
-    controls = [ft.Text(title, size=18, weight=ft.FontWeight.W_600, expand=True)]
+    controls: list[ft.Control] = [ft.Text(title, size=18, weight=ft.FontWeight.W_600, expand=True)]
     if action:
         controls.append(action)
     return ft.Row(controls, vertical_alignment=ft.CrossAxisAlignment.CENTER)
 
 
-def AppCard(content: ft.Control, padding: int = 16, onTap=None,
-            width: int | None = None, height: int | None = None) -> ft.Container:
+def AppCard(
+    content: ft.Control,
+    padding: int = 16,
+    onTap: Callable[[ft.Event[ft.Container]], object] | None = None,
+    width: int | None = None,
+    height: int | None = None,
+) -> ft.Container:
     """Design-system card: bg_secondary, 16 dp radius, ripple on tap."""
     return ft.Container(
         content=content,

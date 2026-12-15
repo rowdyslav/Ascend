@@ -1,12 +1,21 @@
 """iOS-style form controls: text field (52 dp) and large touch-friendly checkbox."""
 
+from collections.abc import Callable
+
 import flet as ft
 
 from app.theme import ACCENT, BORDER, COLORS, TEXT, TEXT_SECONDARY, TOUCH_TARGET
 
 
-def AppTextField(label: str, value: str = "", keyboard_type=None, hint: str = "",
-                 on_change=None, on_submit=None, autofocus: bool = False) -> ft.TextField:
+def AppTextField(
+    label: str,
+    value: str = "",
+    keyboard_type: ft.KeyboardType = ft.KeyboardType.TEXT,
+    hint: str = "",
+    on_change: Callable[[ft.Event[ft.TextField]], None] | None = None,
+    on_submit: Callable[[ft.Event[ft.TextField]], None] | None = None,
+    autofocus: bool = False,
+) -> ft.TextField:
     """Fixed-height (52 dp) iOS-style text field. Never expands — keeps layouts
     stable when the on-screen keyboard appears."""
     return ft.TextField(
@@ -37,12 +46,13 @@ def AppTextField(label: str, value: str = "", keyboard_type=None, hint: str = ""
     )
 
 
-def AppCheckbox(value: bool, on_change, label: str = "") -> ft.Container:
+def AppCheckbox(value: bool, on_change: Callable[[bool], None], label: str = "") -> ft.Container:
     """28x28 custom checkbox with a 48 dp tap area (whole row is tappable).
     Self-contained: toggles its own visuals and reports the new value."""
     state = {"value": bool(value)}
     icon = ft.Icon(
-        ft.Icons.CHECK, size=18,
+        ft.Icons.CHECK,
+        size=18,
         color=COLORS["bg_primary"] if state["value"] else "transparent",
     )
     box = ft.Container(
@@ -55,7 +65,7 @@ def AppCheckbox(value: bool, on_change, label: str = "") -> ft.Container:
         animate_scale=100,
     )
 
-    def toggle(_) -> None:
+    def toggle(_: ft.Event[ft.Container]) -> None:
         state["value"] = not state["value"]
         box.bgcolor = ACCENT if state["value"] else "transparent"
         box.border = ft.Border.all(2, ACCENT if state["value"] else BORDER)

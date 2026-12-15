@@ -1,52 +1,53 @@
 from datetime import date
-from typing import Optional
+from typing import ClassVar
 
 from beanie import Document, PydanticObjectId
 from pydantic import BaseModel
-from pymongo import IndexModel, ASCENDING
+from pymongo import ASCENDING, IndexModel
 
 
 class Nutrients(BaseModel):
     """Embedded subdocument: Beanie 1.x embeds plain Pydantic models."""
+
     kcal: float = 0
     protein_g: float = 0
     fat_g: float = 0
     carbs_g: float = 0
-    fiber_g: Optional[float] = None
-    sugar_g: Optional[float] = None
-    saturated_fat_g: Optional[float] = None
-    sodium_mg: Optional[float] = None
-    potassium_mg: Optional[float] = None
-    calcium_mg: Optional[float] = None
-    magnesium_mg: Optional[float] = None
-    iron_mg: Optional[float] = None
-    zinc_mg: Optional[float] = None
-    vit_a_mcg: Optional[float] = None
-    vit_c_mg: Optional[float] = None
-    vit_d_mcg: Optional[float] = None
-    vit_e_mg: Optional[float] = None
-    vit_k_mcg: Optional[float] = None
-    vit_b1_mg: Optional[float] = None
-    vit_b2_mg: Optional[float] = None
-    vit_b3_mg: Optional[float] = None
-    vit_b5_mg: Optional[float] = None
-    vit_b6_mg: Optional[float] = None
-    vit_b9_mcg: Optional[float] = None
-    vit_b12_mcg: Optional[float] = None
-    omega3_g: Optional[float] = None
+    fiber_g: float | None = None
+    sugar_g: float | None = None
+    saturated_fat_g: float | None = None
+    sodium_mg: float | None = None
+    potassium_mg: float | None = None
+    calcium_mg: float | None = None
+    magnesium_mg: float | None = None
+    iron_mg: float | None = None
+    zinc_mg: float | None = None
+    vit_a_mcg: float | None = None
+    vit_c_mg: float | None = None
+    vit_d_mcg: float | None = None
+    vit_e_mg: float | None = None
+    vit_k_mcg: float | None = None
+    vit_b1_mg: float | None = None
+    vit_b2_mg: float | None = None
+    vit_b3_mg: float | None = None
+    vit_b5_mg: float | None = None
+    vit_b6_mg: float | None = None
+    vit_b9_mcg: float | None = None
+    vit_b12_mcg: float | None = None
+    omega3_g: float | None = None
     water_ml: float = 0
 
 
 class Food(Document):
     name: str
-    brand: Optional[str] = None
-    barcode: Optional[str] = None
+    brand: str | None = None
+    barcode: str | None = None
     per_100g: Nutrients
     source: str = "manual"
 
     class Settings:
         name = "foods"
-        indexes = ["name", "barcode"]
+        indexes: ClassVar[list[IndexModel | str]] = ["name", "barcode"]
 
 
 class Meal(Document):
@@ -56,7 +57,9 @@ class Meal(Document):
 
     class Settings:
         name = "meals"
-        indexes = [IndexModel([("user_id", ASCENDING), ("date", ASCENDING), ("meal_type", ASCENDING)], unique=True)]
+        indexes: ClassVar[list[IndexModel | str]] = [
+            IndexModel([("user_id", ASCENDING), ("date", ASCENDING), ("meal_type", ASCENDING)], unique=True)
+        ]
 
 
 class FoodEntry(Document):
@@ -67,4 +70,4 @@ class FoodEntry(Document):
 
     class Settings:
         name = "food_entries"
-        indexes = ["meal_id"]
+        indexes: ClassVar[list[IndexModel | str]] = ["meal_id"]

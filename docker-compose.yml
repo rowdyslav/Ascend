@@ -18,13 +18,21 @@ services:
       - "8000:8000"
     depends_on:
       - mongo
-    volumes:
-      - ./backend:/app
     develop:
       watch:
-        - path: ./backend
-          action: sync
-          target: /app
+        - path: ./backend/app
+          action: sync+restart
+          target: /app/app
+          initial_sync: true
+          ignore:
+            - "**/__pycache__"
+            - "**/*.pyc"
+        - path: ./backend/pyproject.toml
+          action: rebuild
+        - path: ./backend/uv.lock
+          action: rebuild
+        - path: ./backend/Dockerfile
+          action: rebuild
 
   frontend:
     build: ./frontend
@@ -35,14 +43,26 @@ services:
       - "8550:8550"
     depends_on:
       - api
-    volumes:
-      - ./frontend:/app
-      - ./frontend/assets:/app/assets
     develop:
       watch:
-        - path: ./frontend
+        - path: ./frontend/app
           action: sync
-          target: /app
+          target: /app/app
+          initial_sync: true
+          ignore:
+            - "**/__pycache__"
+            - "**/*.pyc"
+            - "**/.flet"
+        - path: ./frontend/assets
+          action: sync+restart
+          target: /app/assets
+          initial_sync: true
+        - path: ./frontend/pyproject.toml
+          action: rebuild
+        - path: ./frontend/uv.lock
+          action: rebuild
+        - path: ./frontend/Dockerfile
+          action: rebuild
 
 volumes:
   mongo_data:

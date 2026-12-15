@@ -1,15 +1,15 @@
 from datetime import date
-from typing import Optional
+from typing import ClassVar
 
 from beanie import Document, PydanticObjectId
-from pymongo import IndexModel, ASCENDING
+from pymongo import ASCENDING, IndexModel
 
 
 class Exercise(Document):
     user_id: PydanticObjectId
     name: str
     muscle_group: str
-    equipment: Optional[str] = None
+    equipment: str | None = None
 
     class Settings:
         name = "exercises"
@@ -21,17 +21,17 @@ class Workout(Document):
     name: str
     is_rest_day: bool = False
     completed: bool = False
-    duration_min: Optional[int] = None
-    difficulty: Optional[int] = None
-    pump: Optional[int] = None
-    energy_level: Optional[int] = None
-    pain: Optional[bool] = None
-    comment: Optional[str] = None
+    duration_min: int | None = None
+    difficulty: int | None = None
+    pump: int | None = None
+    energy_level: int | None = None
+    pain: bool | None = None
+    comment: str | None = None
     total_tonnage: float = 0.0
 
     class Settings:
         name = "workouts"
-        indexes = [IndexModel([("user_id", ASCENDING), ("date", ASCENDING)])]
+        indexes: ClassVar[list[IndexModel | str]] = [IndexModel([("user_id", ASCENDING), ("date", ASCENDING)])]
 
 
 class WorkoutSet(Document):
@@ -41,16 +41,18 @@ class WorkoutSet(Document):
     set_number: int
     weight_kg: float
     reps: int
-    rir: Optional[int] = None
-    rpe: Optional[float] = None
-    rest_sec: Optional[int] = None
-    tempo: Optional[str] = None
+    rir: int | None = None
+    rpe: float | None = None
+    rest_sec: int | None = None
+    tempo: str | None = None
     is_warmup: bool = False
     is_failure: bool = False
     is_dropset: bool = False
     is_superset: bool = False
-    comment: Optional[str] = None
+    comment: str | None = None
 
     class Settings:
         name = "workout_sets"
-        indexes = [IndexModel([("workout_id", ASCENDING), ("order", ASCENDING), ("set_number", ASCENDING)])]
+        indexes: ClassVar[list[IndexModel | str]] = [
+            IndexModel([("workout_id", ASCENDING), ("order", ASCENDING), ("set_number", ASCENDING)])
+        ]
