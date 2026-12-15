@@ -1,7 +1,7 @@
 import asyncio
 from datetime import time
 
-from beanie import PydanticObjectId, init_beanie  # pyright: ignore[reportUnknownVariableType]
+from beanie import PydanticObjectId, init_beanie
 from beanie.odm.utils.encoder import DEFAULT_CUSTOM_ENCODERS
 from motor.motor_asyncio import AsyncIOMotorClient
 from pymongo.errors import PyMongoError

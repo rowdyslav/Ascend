@@ -22,9 +22,9 @@ WEEKDAYS = ["Понедельник", "Вторник", "Среда", "Четв�
 def today_screen(page: ft.Page, api: ApiClient, navigate: Callable[[int], None]) -> ft.Control:
     root = ft.ListView(expand=True, spacing=12, padding=16)
 
-    def build() -> list[ft.Control]:
+    async def build() -> list[ft.Control]:
         try:
-            data = api.get_day_today()
+            data = await api.get_day_today()
         except ApiError as exc:
             return [ft.Container(content=ft.Text(str(exc)), padding=24)]
 
@@ -78,9 +78,8 @@ def today_screen(page: ft.Page, api: ApiClient, navigate: Callable[[int], None])
         def metric_value(key: str) -> str | float | int | None:
             return metric.get(key) if metric else None
 
-        # Weight delta versus the previous recorded measurement.
         try:
-            history = api.list_body_metrics(
+            history = await api.list_body_metrics(
                 date_from=(today - timedelta(days=30)).isoformat(), date_to=today.isoformat()
             )
             weights = [item for item in history if item.weight_kg]
@@ -133,7 +132,7 @@ def today_screen(page: ft.Page, api: ApiClient, navigate: Callable[[int], None])
 
             numeric.on_change = sync_from_field
 
-            def save(_: ft.Event[ft.Button]) -> None:
+            async def do_save(_: ft.Event[ft.Button]) -> None:
                 try:
                     payload = {
                         "date": day.date,
@@ -142,7 +141,7 @@ def today_screen(page: ft.Page, api: ApiClient, navigate: Callable[[int], None])
                     }
                     if scale:
                         payload[key] = int(max(1, min(10, float(numeric.value or 1))))
-                    api.save_body_metric(payload)
+                    await api.save_body_metric(payload)
                     page.pop_dialog()
                     show_snack(page, "Метрика сохранена")
                     navigate(0)
@@ -156,7 +155,7 @@ def today_screen(page: ft.Page, api: ApiClient, navigate: Callable[[int], None])
                             ft.Text(f"Отметить: {label}", size=20, weight=ft.FontWeight.BOLD),
                             numeric,
                             *([slider] if slider else []),
-                            ft.FilledButton("Сохранить", on_click=save, height=48),
+                            ft.FilledButton("Сохранить", on_click=lambda e: page.run_task(do_save, e), height=48),
                         ],
                         tight=True,
                     ),
@@ -242,9 +241,9 @@ def today_screen(page: ft.Page, api: ApiClient, navigate: Callable[[int], None])
         protocol_rows: list[ft.Control] = []
         for item in data.protocol:
 
-            def quick_log(_: ft.Event[ft.IconButton], protocol_item: DayProtocolItem = item) -> None:
+            async def quick_log(_: ft.Event[ft.IconButton], protocol_item: DayProtocolItem = item) -> None:
                 try:
-                    api.log_dose(protocol_item.id)
+                    await api.log_dose(protocol_item.id)
                     show_snack(page, "Приём отмечен")
                     navigate(0)
                 except ApiError as exc:
@@ -270,7 +269,12 @@ def today_screen(page: ft.Page, api: ApiClient, navigate: Callable[[int], None])
                             SUCCESS if item.taken else WARNING,
                             (SUCCESS + "33") if item.taken else (WARNING + "22"),
                         ),
-                        ft.IconButton(ft.Icons.DONE, icon_color=ACCENT, tooltip="Отметить", on_click=quick_log),
+                        ft.IconButton(
+                            ft.Icons.DONE,
+                            icon_color=ACCENT,
+                            tooltip="Отметить",
+                            on_click=lambda e, pi=item: page.run_task(quick_log, e, pi),
+                        ),
                     ],
                     vertical_alignment=ft.CrossAxisAlignment.CENTER,
                 )
@@ -288,7 +292,6 @@ def today_screen(page: ft.Page, api: ApiClient, navigate: Callable[[int], None])
             )
         )
 
-        # Daily checks: local UI state with all required input types.
         check_active = AppCheckbox(False, lambda _value: None, "Активность выполнена")
         steps = ft.TextField(label="Шаги", keyboard_type=ft.KeyboardType.NUMBER, value="")
         wake = ft.TextField(label="Подъём (HH:MM)", value="")
@@ -318,9 +321,9 @@ def today_screen(page: ft.Page, api: ApiClient, navigate: Callable[[int], None])
                 labels.append("Метрики")
             reason = ft.TextField(label="Причина (необязательно)", multiline=True)
 
-            def confirm(_: ft.Event[ft.Button]) -> None:
+            async def confirm(_: ft.Event[ft.Button]) -> None:
                 try:
-                    api.close_day(day.date, reason=reason.value or None)
+                    await api.close_day(day.date, reason=reason.value or None)
                     page.pop_dialog()
                     show_snack(page, "День закрыт")
                     navigate(0)
@@ -329,7 +332,7 @@ def today_screen(page: ft.Page, api: ApiClient, navigate: Callable[[int], None])
 
             actions: list[ft.Control] = [
                 ft.TextButton("Отмена", on_click=lambda _: page.pop_dialog()),
-                ft.FilledButton("Закрыть", on_click=confirm),
+                ft.FilledButton("Закрыть", on_click=lambda e: page.run_task(confirm, e)),
             ]
             dialog = ft.AlertDialog(
                 title=ft.Text("Закрыть день?"),

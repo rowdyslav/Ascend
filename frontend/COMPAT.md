@@ -33,18 +33,14 @@ with explicit widths (`1` default, `2` focused) to preserve the pre-1.0 look.
 `frontend/assets/index.html`; `flet publish` rewrites `<title>`, description and
 `apple-mobile-web-app-title` from CLI options.
 
-## 6. Pyodide publish requirements and threading model
-- `flet publish` installs the CLI's exact Flet version and aborts if
-  `requirements.txt` excludes it, so `scripts/github-pages-build.sh` pins
-  `flet==1.1.4` and passes `--python-version 3.14` (Pyodide `314.0.7`, stable
-  CPython 3.14 line rather than prerelease 3.15).
-- Pyodide `314.0.7` ships `matplotlib 3.10.8` / `numpy 2.4.6`, so the Pyodide
-  requirements keep `matplotlib>=3.9,<4.0` instead of the newer native floor in
-  `pyproject.toml` (`>=3.11.2,<4.0`).
-- Sync event handlers run on the app's single event loop in Flet 1.x. Screen
-  loads keep using `load_screen()` / `page.run_task()` + `asyncio.to_thread()`.
-  On desktop/server this uses worker threads; on Pyodide `WebLoop.run_in_executor`
-  runs the callable inline on the single browser thread without raising.
+## 6. Async API layer and loading model
+- The API client is strictly asynchronous: `uplink==0.10.0` with the
+  `aiohttp==3.14.5` backend (`AiohttpClient`). All screen loads and API calls
+  run on the Flet event loop via `page.run_task(...)`; the old
+  `asyncio.to_thread()` workaround for a synchronous `httpx`/`Sensei` client is
+  removed.
+- `load_screen()` now expects an async `build_fn` and awaits it directly while
+  keeping the loading overlay on the UI thread.
 
 ## 7. CDN builds require null canvasKitBaseUrl and fontFallbackBaseUrl
 In Flet 1.1.4 `patch_index.py` only overrides `canvasKitBaseUrl` and
@@ -59,33 +55,16 @@ A `None` entry in `Row`/`Column`/`Stack` controls (e.g.
 in Flet 1.1.4. Omit optional children with conditional unpacking
 (`*([control] if condition else [])`) or filter `None` out of the list.
 
-## 9. Sensei 0.1.1.post3 + HTTPX 0.27.2 override (and temporary GitHub Pages incompatibility)
-The API layer uses declarative `sensei==0.1.1.post3` (`app/api_routes.py`,
-`app/api_client.py`, `app/api_types.py`) over synchronous `httpx>=0.27.2,<0.28.0`
-(resolved to `httpx==0.27.2`).
-
-- **`[tool.uv] override-dependencies` and runtime compatibility:** `flet==1.1.4`
-  declares `httpx>=0.28.1` on native platforms (`platform_system != "Emscripten"`),
-  while `sensei==0.1.1.post3` pins `httpx>=0.27.2,<0.28.0`. The uv override keeps
-  `httpx 0.27.2` so both packages install together. Runtime is compatible: Flet
-  imports `httpx` only inside `flet/auth` (basic `AsyncClient` requests/responses
-  unchanged in 0.27.2), `flet_cli` does not use `httpx`, and the only breaking
-  change in `httpx 0.28` (removal of the deprecated `proxies=` argument) is not
-  used. `uv sync --frozen` and live Flet/Sensei checks pass.
-- **`uv pip check` metadata mismatch:** `uv pip check` still reports that `flet
-  1.1.4` requires `httpx>=0.28.1` while `sensei 0.1.1.post3` requires
-  `httpx<0.28.0`. This is expected with the override; do not "fix" it by removing
-  the override or downgrading Sensei back to bare `httpx`. Remove the shortcut
-  once upstream Sensei supports `httpx>=0.28` (or via a maintained fork).
-- **Upstream Sensei workarounds:** `app/sensei_adapter.py` isolates subclasses
-  addressing missing `py.typed`, Pydantic 2.14 normalization of
-  `Query(alias=...)`/`Body(embed=False)`, crashes on JSON list responses,
-  recursive stripping of explicit JSON `null`, dropped empty `{}` POST bodies,
-  and HTTP/non-JSON error mapping to `ApiError` (since `raise_for_status` runs
-  before `finalize`).
-- **Static Pyodide / GitHub Pages temporarily incompatible:**
-  `scripts/github-pages-build.sh` still writes `httpx>=0.28.1,<1.0` and omits
-  `sensei` in the generated Pyodide `requirements.txt` (Pyodide 314.0.7 ships
-  `httpx 0.28.1`, conflicting with `sensei`'s `httpx<0.28.0`). The GitHub Pages
-  static bundle is temporarily unsupported until the deploy pipeline is updated;
-  native and Docker frontends (`flet run --web`) are the supported targets.
+## 9. Uplink + aiohttp and Pyodide / GitHub Pages status
+- The API layer uses declarative `uplink==0.10.0` with the async `aiohttp`
+  backend (`app/api_routes.py`, `app/api_client.py`, `app/api_types.py`).
+  Pydantic v2 models are used for responses via `@returns.json()`; request
+  bodies are plain dicts sent with `@json` + `Body`.
+- `uv sync` and `uv pip check` are clean: the Sensei/HTTPX 0.27.2 override is
+  removed, and the direct `httpx` dependency is gone. Flet's own `httpx>=0.28.1`
+  native dependency is still satisfied by its own metadata.
+- **Static Pyodide / GitHub Pages temporarily incompatible:** the generated
+  Pyodide `requirements.txt` in `scripts/github-pages-build.sh` does not yet
+  include `uplink[aiohttp]`. The GitHub Pages static bundle remains unsupported
+  until the deploy pipeline is updated; native and Docker frontends
+  (`flet run --web`) are the supported targets.

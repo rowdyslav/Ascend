@@ -1,4 +1,3 @@
-import asyncio
 from collections.abc import Callable
 from datetime import date
 
@@ -20,27 +19,29 @@ def workouts_screen(page: ft.Page, api: ApiClient, navigate: Callable[[int], Non
     def draw() -> None:
         overlay = show_loading(page, "Загрузка данных...")
 
-        def _fetch_and_build() -> list[ft.Control]:
+        async def _fetch_and_build() -> list[ft.Control]:
             try:
                 today = date.today().isoformat()
-                week = api.list_week_workouts(today)
+                week = await api.list_week_workouts(today)
                 workout = next((item for item in week if item.date == today), None)
-                exercises = api.list_exercises()
+                exercises = await api.list_exercises()
             except ApiError as exc:
                 return [ft.Text(str(exc), color=ERROR)]
 
             if workout is None:
 
-                def create_workout(_: ft.Event[ft.Button]) -> None:
+                async def create_workout(_: ft.Event[ft.Button]) -> None:
                     try:
-                        api.create_workout(today)
+                        await api.create_workout(today)
                         draw()
                     except ApiError as exc:
                         show_snack(page, str(exc), True)
 
                 empty_controls: list[ft.Control] = [
                     ft.Text("Нет тренировки на сегодня", color=TEXT_SECONDARY),
-                    PrimaryButton("Создать тренировку", on_click=create_workout, expand=True),
+                    PrimaryButton(
+                        "Создать тренировку", on_click=lambda e: page.run_task(create_workout, e), expand=True
+                    ),
                 ]
                 return [
                     ft.ListView(
@@ -53,11 +54,13 @@ def workouts_screen(page: ft.Page, api: ApiClient, navigate: Callable[[int], Non
                     )
                 ]
 
-            return [ft.ListView(expand=True, padding=16, spacing=12, controls=[active_session(workout, exercises)])]
+            return [
+                ft.ListView(expand=True, padding=16, spacing=12, controls=[await active_session(workout, exercises)])
+            ]
 
         async def _load() -> None:
             try:
-                controls = await asyncio.to_thread(_fetch_and_build)
+                controls = await _fetch_and_build()
                 root.controls.clear()
                 root.controls.extend(controls)
             finally:
@@ -66,9 +69,9 @@ def workouts_screen(page: ft.Page, api: ApiClient, navigate: Callable[[int], Non
 
         page.run_task(_load)
 
-    def last_session_text(exercise_id: str, workout_id: str) -> str | None:
+    async def last_session_text(exercise_id: str, workout_id: str) -> str | None:
         try:
-            history = api.get_exercise_history(exercise_id)
+            history = await api.get_exercise_history(exercise_id)
         except ApiError:
             return None
         previous = [item for item in history if item.workout_id != workout_id and item.workout_date]
@@ -82,9 +85,9 @@ def workouts_screen(page: ft.Page, api: ApiClient, navigate: Callable[[int], Non
         text = " · ".join(f"{item.weight_kg:.0f}кг × {item.reps}" for item in session_sets[-4:])
         return f"Прошлый ({last_date}): {text}"
 
-    def active_session(workout: Workout, exercises: list[Exercise]) -> ft.Control:
+    async def active_session(workout: Workout, exercises: list[Exercise]) -> ft.Control:
         try:
-            current_sets = api.list_workout_sets(workout.id)
+            current_sets = await api.list_workout_sets(workout.id)
         except ApiError:
             current_sets = []
         grouped: dict[str, list[WorkoutSet]] = {}
@@ -109,17 +112,18 @@ def workouts_screen(page: ft.Page, api: ApiClient, navigate: Callable[[int], Non
         def exercise_name(exercise_id: str) -> str:
             return next((item.name for item in exercises if item.id == exercise_id), "Упражнение")
 
-        def on_select(_: ft.Event[ft.Dropdown]) -> None:
+        async def on_select(_: ft.Event[ft.Dropdown]) -> None:
             if selected_exercise.value:
-                last_hint.value = last_session_text(selected_exercise.value, workout.id) or ""
+                last_hint.value = await last_session_text(selected_exercise.value, workout.id) or ""
                 last_hint.update()
 
-        selected_exercise.on_select = on_select
+        selected_exercise.on_select = lambda e: page.run_task(on_select, e)
 
-        def add_set(_: ft.Event[ft.Button]) -> None:
+        async def add_set(_: ft.Event[ft.Button]) -> None:
             try:
                 if not selected_exercise.value:
-                    raise ValueError("Выберите упражнение")
+                    msg = "Выберите упражнение"
+                    raise ValueError(msg)
                 existing = grouped.get(selected_exercise.value, [])
                 payload = {
                     "exercise_id": selected_exercise.value,
@@ -130,20 +134,20 @@ def workouts_screen(page: ft.Page, api: ApiClient, navigate: Callable[[int], Non
                     "rir": int(rir.value) if rir.value else None,
                     "rest_sec": int(rest.value) if rest.value else None,
                 }
-                api.create_workout_set(workout.id, payload)
+                await api.create_workout_set(workout.id, payload)
                 show_snack(page, "Сет сохранён")
                 draw()
             except (TypeError, ValueError, ApiError) as exc:
                 show_snack(page, str(exc), True)
 
-        def toggle_expand(exercise_id: str) -> None:
+        async def toggle_expand(exercise_id: str) -> None:
             expanded[exercise_id] = not expanded.get(exercise_id, True)
             draw()
 
-        def _build_exercise_block(exercise_id: str) -> ft.Container:
+        async def _build_exercise_block(exercise_id: str) -> ft.Container:
             items = grouped[exercise_id]
             name = exercise_name(exercise_id)
-            previous = last_session_text(exercise_id, workout.id) or "Прошлый: нет данных"
+            previous = await last_session_text(exercise_id, workout.id) or "Прошлый: нет данных"
             is_open = expanded.get(exercise_id, True)
             header = ft.Container(
                 content=ft.Row(
@@ -158,14 +162,14 @@ def workouts_screen(page: ft.Page, api: ApiClient, navigate: Callable[[int], Non
                         ),
                         AppIconButton(
                             ft.Icons.KEYBOARD_ARROW_UP if is_open else ft.Icons.KEYBOARD_ARROW_DOWN,
-                            on_click=lambda _, value=exercise_id: toggle_expand(value),
+                            on_click=lambda _, value=exercise_id: page.run_task(toggle_expand, value),
                             color=TEXT_SECONDARY,
                             bg="transparent",
                         ),
                     ],
                     vertical_alignment=ft.CrossAxisAlignment.CENTER,
                 ),
-                on_click=lambda _, value=exercise_id: toggle_expand(value),
+                on_click=lambda _, value=exercise_id: page.run_task(toggle_expand, value),
                 ink=True,
                 border_radius=8,
                 padding=ft.Padding.symmetric(horizontal=4, vertical=2),
@@ -192,7 +196,7 @@ def workouts_screen(page: ft.Page, api: ApiClient, navigate: Callable[[int], Non
                 bgcolor=COLORS["bg_tertiary"],
             )
 
-        exercise_blocks = [_build_exercise_block(exercise_id) for exercise_id in grouped]
+        exercise_blocks = [await _build_exercise_block(exercise_id) for exercise_id in grouped]
 
         session_controls: list[ft.Control] = [
             section_title(workout.name),
@@ -206,7 +210,7 @@ def workouts_screen(page: ft.Page, api: ApiClient, navigate: Callable[[int], Non
             ft.Row([weight, reps], wrap=True),
             last_hint,
             ft.Row([rir, rest], wrap=True),
-            PrimaryButton("Сет", icon=ft.Icons.ADD, on_click=add_set, expand=True),
+            PrimaryButton("Сет", icon=ft.Icons.ADD, on_click=lambda e: page.run_task(add_set, e), expand=True),
         ]
         return AppCard(ft.Column(session_controls, spacing=10, tight=True))
 

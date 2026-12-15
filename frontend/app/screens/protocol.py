@@ -18,14 +18,14 @@ def protocol_screen(page: ft.Page, api: ApiClient, navigate: Callable[[int], Non
     root = ft.Column(expand=True)
 
     def draw() -> None:
-        def build() -> list[ft.Control]:
+        async def build() -> list[ft.Control]:
             today = date.today()
             try:
-                items = api.list_protocol_items()
+                items = await api.list_protocol_items()
                 schedule: dict[str, ProtocolSchedule] = {
-                    item.id: api.get_protocol_schedule(item.id, today.isoformat()) for item in items
+                    item.id: await api.get_protocol_schedule(item.id, today.isoformat()) for item in items
                 }
-                rotation = api.get_injection_rotation()
+                rotation = await api.get_injection_rotation()
             except ApiError as exc:
                 return [ft.Text(str(exc))]
             view = ft.ListView(expand=True, spacing=12, padding=16)
@@ -83,9 +83,9 @@ def protocol_screen(page: ft.Page, api: ApiClient, navigate: Callable[[int], Non
                 view.controls.append(AppCard(ft.Column(rows, spacing=10, tight=True)))
 
             def select_zone(zone: str) -> None:
-                def open_sheet() -> None:
+                async def open_sheet() -> None:
                     try:
-                        logs = api.get_site_history(zone)
+                        logs = await api.get_site_history(zone)
                     except ApiError as exc:
                         show_snack(page, str(exc), error=True)
                         return
@@ -99,22 +99,26 @@ def protocol_screen(page: ft.Page, api: ApiClient, navigate: Callable[[int], Non
                         actions=[
                             ft.TextButton("Закрыть", on_click=lambda _: page.pop_dialog()),
                             ft.FilledButton(
-                                "Добавить инъекцию", icon=ft.Icons.ADD, on_click=lambda _: add_injection(zone)
+                                "Добавить инъекцию",
+                                icon=ft.Icons.ADD,
+                                on_click=lambda _, z=zone: page.run_task(add_injection, z),
                             ),
                         ],
                     )
                     page.show_dialog(dialog)
 
-                def add_injection(zone: str) -> None:
+                async def add_injection(zone: str) -> None:
                     injection = next((item for item in items if item.category == "injection"), None)
                     if injection is None:
                         show_snack(page, "Нет инъекционных препаратов", error=True)
                         return
                     page.pop_dialog()
                     side = "left" if zone.endswith(" Л") else "right" if zone.endswith(" П") else None
-                    log_form(injection, preset_site=zone, preset_side=side, after_save=open_sheet)
+                    log_form(
+                        injection, preset_site=zone, preset_side=side, after_save=lambda: page.run_task(open_sheet)
+                    )
 
-                open_sheet()
+                page.run_task(open_sheet)
 
             view.controls.append(
                 AppCard(
@@ -148,7 +152,7 @@ def protocol_screen(page: ft.Page, api: ApiClient, navigate: Callable[[int], Non
         item: ProtocolItem,
         preset_site: str | None = None,
         preset_side: str | None = None,
-        after_save: Callable[[], None] | None = None,
+        after_save: Callable[[], object] | None = None,
     ) -> None:
         actual = ft.TextField(
             label="Фактическая доза", value=str(item.planned_dose_value), keyboard_type=ft.KeyboardType.NUMBER
@@ -197,9 +201,9 @@ def protocol_screen(page: ft.Page, api: ApiClient, navigate: Callable[[int], Non
         reaction = ft.TextField(label="Реакция", visible=item.category == "injection")
         comment = ft.TextField(label="Комментарий", multiline=True)
 
-        def submit(force: bool = False) -> None:
+        async def submit(force: bool = False) -> None:
             try:
-                api.log_dose(
+                await api.log_dose(
                     item.id,
                     {
                         "actual_dose_value": float(actual.value or ""),
@@ -225,7 +229,10 @@ def protocol_screen(page: ft.Page, api: ApiClient, navigate: Callable[[int], Non
                         content=ft.Text(f"{exc}. Повторить?"),
                         actions=[
                             ft.TextButton("Отмена", on_click=lambda _: page.pop_dialog()),
-                            ft.FilledButton("Повторить", on_click=lambda _: (page.pop_dialog(), submit(True))),
+                            ft.FilledButton(
+                                "Повторить",
+                                on_click=lambda _: (page.pop_dialog(), page.run_task(submit, True)),
+                            ),
                         ],
                     )
                     page.show_dialog(duplicate)
@@ -239,46 +246,49 @@ def protocol_screen(page: ft.Page, api: ApiClient, navigate: Callable[[int], Non
             ),
             actions=[
                 ft.TextButton("Отмена", on_click=lambda _: page.pop_dialog()),
-                ft.FilledButton("Подтвердить", on_click=lambda _: submit()),
+                ft.FilledButton("Подтвердить", on_click=lambda _: page.run_task(submit)),
             ],
         )
         page.show_dialog(dialog)
 
     def detail(item: ProtocolItem) -> None:
-        try:
-            history = api.get_protocol_item_history(item.id)
-        except ApiError:
-            history = []
-        stock = item.stock_remaining
-        progress = min((stock or 0) / 30, 1) if stock is not None else 0
-        dialog = ft.AlertDialog(
-            title=ft.Text(item.name),
-            content=ft.Column(
-                [
-                    ft.Text(f"План: {item.planned_dose_value} {item.planned_dose_unit}"),
-                    ft.Text(f"Остаток: {stock if stock is not None else 'не ведётся'}"),
-                    ft.ProgressBar(
-                        value=progress,
-                        color=WARNING if stock is not None and stock <= STOCK_WARNING_THRESHOLD else ACCENT,
-                    ),
-                    ft.Text("История", weight=ft.FontWeight.W_600),
-                    *[
-                        ft.Text(
-                            f"{entry.date} {entry.time[:5]} · {entry.actual_dose_value} {entry.actual_dose_unit}",
-                            size=12,
-                        )
-                        for entry in history[:8]
+        async def load_history() -> None:
+            try:
+                history = await api.get_protocol_item_history(item.id)
+            except ApiError:
+                history = []
+            stock = item.stock_remaining
+            progress = min((stock or 0) / 30, 1) if stock is not None else 0
+            dialog = ft.AlertDialog(
+                title=ft.Text(item.name),
+                content=ft.Column(
+                    [
+                        ft.Text(f"План: {item.planned_dose_value} {item.planned_dose_unit}"),
+                        ft.Text(f"Остаток: {stock if stock is not None else 'не ведётся'}"),
+                        ft.ProgressBar(
+                            value=progress,
+                            color=WARNING if stock is not None and stock <= STOCK_WARNING_THRESHOLD else ACCENT,
+                        ),
+                        ft.Text("История", weight=ft.FontWeight.W_600),
+                        *[
+                            ft.Text(
+                                f"{entry.date} {entry.time[:5]} · {entry.actual_dose_value} {entry.actual_dose_unit}",
+                                size=12,
+                            )
+                            for entry in history[:8]
+                        ],
                     ],
+                    tight=True,
+                    scroll=ft.ScrollMode.AUTO,
+                ),
+                actions=[
+                    ft.TextButton("Редактировать", on_click=lambda _: (page.pop_dialog(), edit_item(item))),
+                    ft.TextButton("Закрыть", on_click=lambda _: page.pop_dialog()),
                 ],
-                tight=True,
-                scroll=ft.ScrollMode.AUTO,
-            ),
-            actions=[
-                ft.TextButton("Редактировать", on_click=lambda _: (page.pop_dialog(), edit_item(item))),
-                ft.TextButton("Закрыть", on_click=lambda _: page.pop_dialog()),
-            ],
-        )
-        page.show_dialog(dialog)
+            )
+            page.show_dialog(dialog)
+
+        page.run_task(load_history)
 
     def edit_item(existing: ProtocolItem | None = None) -> None:
         name = ft.TextField(label="Название", value=existing.name if existing else "")
@@ -351,7 +361,7 @@ def protocol_screen(page: ft.Page, api: ApiClient, navigate: Callable[[int], Non
 
         category.on_select = on_category
 
-        def save(_: ft.Event[ft.Button]) -> None:
+        async def save(_: ft.Event[ft.Button]) -> None:
             try:
                 payload: dict[str, JsonValue] = {
                     "name": name.value,
@@ -372,9 +382,9 @@ def protocol_screen(page: ft.Page, api: ApiClient, navigate: Callable[[int], Non
                     "is_required": bool(required.value),
                 }
                 if existing:
-                    api.update_protocol_item(existing.id, payload)
+                    await api.update_protocol_item(existing.id, payload)
                 else:
-                    api.create_protocol_item(payload)
+                    await api.create_protocol_item(payload)
                 page.pop_dialog()
                 draw()
             except (TypeError, ValueError, ApiError) as exc:
@@ -402,7 +412,7 @@ def protocol_screen(page: ft.Page, api: ApiClient, navigate: Callable[[int], Non
             ),
             actions=[
                 ft.TextButton("Отмена", on_click=lambda _: page.pop_dialog()),
-                ft.FilledButton("Сохранить", on_click=save),
+                ft.FilledButton("Сохранить", on_click=lambda e: page.run_task(save, e)),
             ],
         )
         page.show_dialog(dialog)

@@ -1,8 +1,10 @@
-"""Run a screen's blocking build (httpx fetches + control construction) off the
-UI thread so the loading overlay can animate and the app stays responsive."""
+"""Run a screen's async build on the event loop.
 
-import asyncio
-from collections.abc import Callable
+Builds controls via `build_fn` (aiohttp fetches + control construction) while
+showing a loading overlay so the UI stays responsive.
+"""
+
+from collections.abc import Awaitable, Callable
 from typing import Protocol
 
 import flet as ft
@@ -16,8 +18,12 @@ class ControlsContainer(Protocol):
     controls: list[ft.Control]
 
 
-def load_screen(page: ft.Page, build_fn: Callable[[], list[ft.Control]], root: ControlsContainer) -> None:
-    """Build controls via `build_fn` in a worker thread and attach them to `root`.
+def load_screen(
+    page: ft.Page,
+    build_fn: Callable[[], Awaitable[list[ft.Control]]],
+    root: ControlsContainer,
+) -> None:
+    """Build controls via `build_fn` in an async task and attach them to `root`.
 
     `root` must be a control exposing a mutable `.controls` list (Column,
     ListView, Row, ...). Any exception is surfaced as a friendly error text so a
@@ -28,7 +34,7 @@ def load_screen(page: ft.Page, build_fn: Callable[[], list[ft.Control]], root: C
     async def _load() -> None:
         try:
             try:
-                controls = await asyncio.to_thread(build_fn)
+                controls = await build_fn()
             except Exception as exc:
                 logger.exception("Screen load failed: %s", exc)
                 controls = [ft.Text(f"Ошибка загрузки: {exc}", color=ERROR)]

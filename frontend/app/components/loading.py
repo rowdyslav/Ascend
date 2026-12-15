@@ -1,12 +1,8 @@
-"""Blocking loading overlay: semi-transparent scrim + centered spinner.
+"""Loading overlay: semi-transparent scrim + centered spinner.
 
 Pushed onto `page.overlay` it acts as a global "spinner over the screen" while
-API calls are in flight.
-
-NOTE: the app's ApiClient is synchronous (Sensei), so a plain blocking
-`api.get_day_today()` inside a handler freezes the event loop and the spinner won't
-animate. Use it together with `page.run_task(...)` + `asyncio.to_thread(...)`
-so the network call runs off the loop while the overlay keeps spinning.
+async API calls are in flight. Use it together with `page.run_task(...)` so the
+overlay animates without blocking the event loop.
 """
 
 import flet as ft

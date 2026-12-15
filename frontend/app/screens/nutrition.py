@@ -16,7 +16,6 @@ from app.utils.feedback import show_snack
 
 MEALS = [("breakfast", "Завтрак"), ("lunch", "Обед"), ("dinner", "Ужин"), ("snack", "Перекусы"), ("drinks", "Напитки")]
 PERIODS = [(7, "7 дней"), (30, "30 дней"), (90, "90 дней")]
-# Favourites and recipes live in memory for the lifetime of the app session.
 _FAVORITES: dict[str, Food] = {}
 _RECIPES: dict[str, Recipe] = {}
 
@@ -67,7 +66,7 @@ def nutrition_screen(page: ft.Page, api: ApiClient, navigate: Callable[[int], No
                             ft.IconButton(
                                 ft.Icons.DELETE_OUTLINE,
                                 tooltip="Удалить",
-                                on_click=lambda _, item=entry: delete_entry(item),
+                                on_click=lambda _, item=entry: page.run_task(delete_entry, item),
                             ),
                         ]
                     )
@@ -84,7 +83,7 @@ def nutrition_screen(page: ft.Page, api: ApiClient, navigate: Callable[[int], No
                         ft.Icons.BOOKMARK_ADD_OUTLINED,
                         icon_color=PURPLE,
                         tooltip="Сохранить как рецепт",
-                        on_click=lambda _, kind=meal_type: save_recipe(kind),
+                        on_click=lambda _, kind=meal_type: page.run_task(save_recipe, kind),
                         disabled=not entries,
                     ),
                 ]
@@ -101,17 +100,16 @@ def nutrition_screen(page: ft.Page, api: ApiClient, navigate: Callable[[int], No
         return cards
 
     def draw() -> None:
-        def build() -> list[ft.Control]:
+        async def build() -> list[ft.Control]:
             nonlocal recent_foods
             try:
-                diary = api.get_daily_diary(selected_day.isoformat())
-                day_info = api.get_day(selected_day.isoformat())
+                diary = await api.get_daily_diary(selected_day.isoformat())
+                day_info = await api.get_day(selected_day.isoformat())
             except ApiError as exc:
                 return [ft.Text(str(exc))]
             day_type = day_info.day.day_type or "training"
             goals = goals_for(day_type)
 
-            # Recents: foods already used today (for the picker quick tab).
             recent_foods = []
             for meal in diary.meals:
                 for entry in meal.entries:
@@ -166,7 +164,6 @@ def nutrition_screen(page: ft.Page, api: ApiClient, navigate: Callable[[int], No
                 AppCard(ft.Column([section_title("Дневные цели"), *progress_rows], spacing=10, tight=True))
             )
 
-            # Per-nutrient breakdown: fact / goal / remaining / %.
             breakdown_rows: list[ft.Control] = []
             for label, key, _unit in labels:
                 fact = diary.totals.get(key) or 0
@@ -239,7 +236,7 @@ def nutrition_screen(page: ft.Page, api: ApiClient, navigate: Callable[[int], No
                                     ft.Icons.ADD,
                                     icon_color=ACCENT,
                                     tooltip="Добавить в приём",
-                                    on_click=lambda _, value=name: apply_recipe(value),
+                                    on_click=lambda _, value=name: page.run_task(apply_recipe, value),
                                 ),
                                 ft.IconButton(
                                     ft.Icons.DELETE_OUTLINE,
@@ -253,8 +250,6 @@ def nutrition_screen(page: ft.Page, api: ApiClient, navigate: Callable[[int], No
                     AppCard(ft.Column([section_title("Мои рецепты"), *recipe_rows], spacing=10, tight=True))
                 )
 
-            # Charts with period toggle.
-            # См. frontend/COMPAT.md: SegmentedButton.selected list
             periods = ft.Row(
                 [
                     ft.SegmentedButton(
@@ -266,18 +261,18 @@ def nutrition_screen(page: ft.Page, api: ApiClient, navigate: Callable[[int], No
                 ]
             )
             view.controls.append(
-                AppCard(ft.Column([section_title("Графики", periods), charts_view()], spacing=10, tight=True))
+                AppCard(ft.Column([section_title("Графики", periods), await charts_view()], spacing=10, tight=True))
             )
 
             return [view]
 
         load_screen(page, build, root)
 
-    def charts_view() -> ft.Control:
+    async def charts_view() -> ft.Control:
         try:
             end = selected_day
             start = end - timedelta(days=period_days - 1)
-            trends = api.get_nutrition_analytics(start.isoformat(), end.isoformat())
+            trends = await api.get_nutrition_analytics(start.isoformat(), end.isoformat())
             rows = trends.daily
             if not rows:
                 return ft.Text("Нет данных за период", color=TEXT_SECONDARY)
@@ -313,9 +308,9 @@ def nutrition_screen(page: ft.Page, api: ApiClient, navigate: Callable[[int], No
         period_days = int(event.control.selected[0])
         draw()
 
-    def delete_entry(entry: FoodEntry) -> None:
+    async def delete_entry(entry: FoodEntry) -> None:
         try:
-            api.delete_entry(entry.id)
+            await api.delete_entry(entry.id)
             draw()
         except ApiError as exc:
             show_snack(page, str(exc), True)
@@ -347,10 +342,10 @@ def nutrition_screen(page: ft.Page, api: ApiClient, navigate: Callable[[int], No
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
             )
 
-        def render_results() -> None:
+        async def render_results() -> None:
             if mode_value == "search":
                 try:
-                    foods = api.search_foods(search.value or "")
+                    foods = await api.search_foods(search.value or "")
                     results.controls = [food_row(food) for food in foods]
                 except ApiError as exc:
                     show_snack(page, str(exc), True)
@@ -368,7 +363,7 @@ def nutrition_screen(page: ft.Page, api: ApiClient, navigate: Callable[[int], No
         def switch_mode(value: str) -> None:
             nonlocal mode_value
             mode_value = value
-            render_results()
+            page.run_task(render_results)
 
         def toggle_favorite(food: Food | RecentFood) -> None:
             favorites = get_favorites()
@@ -378,15 +373,15 @@ def nutrition_screen(page: ft.Page, api: ApiClient, navigate: Callable[[int], No
                 per_100g = food.per_100g if isinstance(food, Food) else Nutrients.model_validate({"kcal": food.kcal})
                 favorites[food.id] = Food.model_validate({"id": food.id, "name": food.name, "per_100g": per_100g})
             set_favorites(favorites)
-            render_results()
+            page.run_task(render_results)
 
         def choose(food: Food | RecentFood) -> None:
             grams = ft.TextField(label="Вес, г", value="100", keyboard_type=ft.KeyboardType.NUMBER)
 
-            def save(_: ft.Event[ft.Button]) -> None:
+            async def save(_: ft.Event[ft.Button]) -> None:
                 try:
-                    meal = api.create_meal(selected_day.isoformat(), meal_type)
-                    api.add_meal_entry(meal.id, food.id, float(grams.value or ""))
+                    meal = await api.create_meal(selected_day.isoformat(), meal_type)
+                    await api.add_meal_entry(meal.id, food.id, float(grams.value or ""))
                     page.pop_dialog()
                     page.pop_dialog()
                     draw()
@@ -398,7 +393,7 @@ def nutrition_screen(page: ft.Page, api: ApiClient, navigate: Callable[[int], No
                     ft.Text(food.name, size=18, weight=ft.FontWeight.BOLD),
                     ft.Text("Нутриенты будут пересчитаны под вес порции автоматически.", size=12, color=TEXT_SECONDARY),
                     grams,
-                    ft.FilledButton("Добавить", on_click=save, height=48),
+                    ft.FilledButton("Добавить", on_click=lambda e: page.run_task(save, e), height=48),
                 ],
                 tight=True,
             )
@@ -411,9 +406,9 @@ def nutrition_screen(page: ft.Page, api: ApiClient, navigate: Callable[[int], No
             fat = ft.TextField(label="Жиры / 100 г", keyboard_type=ft.KeyboardType.NUMBER, value="0")
             carbs = ft.TextField(label="Углеводы / 100 г", keyboard_type=ft.KeyboardType.NUMBER, value="0")
 
-            def create(_: ft.Event[ft.Button]) -> None:
+            async def create(_: ft.Event[ft.Button]) -> None:
                 try:
-                    food = api.create_food(
+                    food = await api.create_food(
                         {
                             "name": name.value,
                             "per_100g": {
@@ -434,7 +429,7 @@ def nutrition_screen(page: ft.Page, api: ApiClient, navigate: Callable[[int], No
                 content=ft.Column([name, kcal, protein, fat, carbs], tight=True),
                 actions=[
                     ft.TextButton("Отмена", on_click=lambda _: page.pop_dialog()),
-                    ft.FilledButton("Создать", on_click=create),
+                    ft.FilledButton("Создать", on_click=lambda e: page.run_task(create, e)),
                 ],
             )
             page.show_dialog(dialog)
@@ -451,27 +446,27 @@ def nutrition_screen(page: ft.Page, api: ApiClient, navigate: Callable[[int], No
             [
                 ft.Text("Добавить продукт", size=20, weight=ft.FontWeight.BOLD),
                 mode_buttons,
-                ft.Row([search, ft.IconButton(ft.Icons.SEARCH, on_click=lambda _: render_results())]),
+                ft.Row([search, ft.IconButton(ft.Icons.SEARCH, on_click=lambda _: page.run_task(render_results))]),
                 ft.TextButton("Создать вручную", on_click=manual),
                 results,
             ],
             tight=True,
         )
         show_bottom_sheet(page, sheet_content)
-        render_results()
+        page.run_task(render_results)
 
-    def save_recipe(meal_type: str) -> None:
+    async def save_recipe(meal_type: str) -> None:
         name = ft.TextField(label="Название рецепта", autofocus=True)
 
-        def save(_: ft.Event[ft.Button]) -> None:
+        async def save(_: ft.Event[ft.Button]) -> None:
             recipe_name = name.value
             if not recipe_name:
                 show_snack(page, "Введите название", True)
                 return
             try:
-                meals = {item.meal_type: item for item in api.list_meals(selected_day.isoformat())}
+                meals = {item.meal_type: item for item in await api.list_meals(selected_day.isoformat())}
                 meal = meals.get(meal_type)
-                entries = api.list_meal_entries(meal.id) if meal else []
+                entries = await api.list_meal_entries(meal.id) if meal else []
             except ApiError as exc:
                 show_snack(page, str(exc), True)
                 return
@@ -501,20 +496,20 @@ def nutrition_screen(page: ft.Page, api: ApiClient, navigate: Callable[[int], No
             content=ft.Column([name], tight=True),
             actions=[
                 ft.TextButton("Отмена", on_click=lambda _: page.pop_dialog()),
-                ft.FilledButton("Сохранить", on_click=save),
+                ft.FilledButton("Сохранить", on_click=lambda e: page.run_task(save, e)),
             ],
         )
         page.show_dialog(dialog)
 
-    def apply_recipe(recipe_name: str) -> None:
+    async def apply_recipe(recipe_name: str) -> None:
         recipes = get_recipes()
         recipe = recipes.get(recipe_name)
         if not recipe:
             return
         try:
-            meal = api.create_meal(selected_day.isoformat(), recipe.meal_type)
+            meal = await api.create_meal(selected_day.isoformat(), recipe.meal_type)
             for entry in recipe.entries:
-                api.add_meal_entry(meal.id, entry.food_id, entry.weight_g)
+                await api.add_meal_entry(meal.id, entry.food_id, entry.weight_g)
             show_snack(page, f"Рецепт «{recipe_name}» добавлен")
             draw()
         except ApiError as exc:
@@ -529,20 +524,20 @@ def nutrition_screen(page: ft.Page, api: ApiClient, navigate: Callable[[int], No
     def copy_from_date(_: ft.Event[ft.OutlinedButton]) -> None:
         source_field = ft.TextField(label="Дата (ГГГГ-ММ-ДД)", value=(selected_day - timedelta(days=1)).isoformat())
 
-        def run(_: ft.Event[ft.Button]) -> None:
+        async def run(_: ft.Event[ft.Button]) -> None:
             try:
                 source_day = date.fromisoformat(source_field.value or "")
             except ValueError:
                 show_snack(page, "Неверный формат даты", True)
                 return
             try:
-                source = api.list_meals(source_day.isoformat())
+                source = await api.list_meals(source_day.isoformat())
                 copied = 0
                 for source_meal in source:
-                    destination = api.create_meal(selected_day.isoformat(), source_meal.meal_type)
-                    entries = api.list_meal_entries(source_meal.id)
+                    destination = await api.create_meal(selected_day.isoformat(), source_meal.meal_type)
+                    entries = await api.list_meal_entries(source_meal.id)
                     for entry in entries:
-                        api.add_meal_entry(destination.id, entry.food_id, entry.weight_g)
+                        await api.add_meal_entry(destination.id, entry.food_id, entry.weight_g)
                         copied += 1
                 page.pop_dialog()
                 show_snack(page, f"Скопировано записей: {copied}" if copied else "На эту дату приёмов нет")
@@ -555,7 +550,7 @@ def nutrition_screen(page: ft.Page, api: ApiClient, navigate: Callable[[int], No
             content=ft.Column([source_field], tight=True),
             actions=[
                 ft.TextButton("Отмена", on_click=lambda _: page.pop_dialog()),
-                ft.FilledButton("Копировать", on_click=run),
+                ft.FilledButton("Копировать", on_click=lambda e: page.run_task(run, e)),
             ],
         )
         page.show_dialog(dialog)

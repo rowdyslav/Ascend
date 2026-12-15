@@ -2,18 +2,16 @@ import base64
 import io
 
 import flet as ft
-import matplotlib
+import matplotlib as mpl
 
-matplotlib.use("Agg")
+mpl.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib.axes import Axes
 from matplotlib.patches import Wedge
 
 from app.theme import ACCENT, COLORS, PURPLE, SURFACE, TEXT
 
-GRADIENT_COLORS = [ACCENT, PURPLE]  # teal -> purple
-
-# В bundled .pyi matplotlib 3.11 у Figure объявлены неаннотированные **kwargs,
-# поэтому Pyright strict помечает их тип как частично неизвестный (reportUnknownMemberType).
+GRADIENT_COLORS = [ACCENT, PURPLE]
 
 
 def _lerp_hex(color_a: str, color_b: str, t: float) -> str:
@@ -27,14 +25,11 @@ def _lerp_hex(color_a: str, color_b: str, t: float) -> str:
 
 
 def _gradient_ring_uri(pct: float, size: int, stroke: int) -> str:
-    """Render a teal->purple arc ring to a PNG data URI (matplotlib already a
-    project dependency). Track colour matches progress_bg.
-
-    pct is a fraction in [0, 1]."""
+    """Render a teal->purple arc ring to a PNG data URI."""
     pct = max(0.0, min(1.0, float(pct)))
     segments = 72
-    figure = plt.figure(figsize=(3, 3), dpi=100)  # pyright: ignore[reportUnknownMemberType]
-    axis = figure.add_axes((0.0, 0.0, 1.0, 1.0))  # pyright: ignore[reportUnknownMemberType]
+    figure = plt.figure(figsize=(3, 3), dpi=100)
+    axis: Axes = figure.add_axes((0.0, 0.0, 1.0, 1.0))
     axis.set_xlim(0, 1)
     axis.set_ylim(0, 1)
     axis.axis("off")
@@ -70,7 +65,7 @@ def _gradient_ring_uri(pct: float, size: int, stroke: int) -> str:
                 )
             )
     buffer = io.BytesIO()
-    figure.savefig(buffer, format="png", transparent=True)  # pyright: ignore[reportUnknownMemberType]
+    figure.savefig(buffer, format="png", transparent=True)
     plt.close(figure)
     return "data:image/png;base64," + base64.b64encode(buffer.getvalue()).decode()
 

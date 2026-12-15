@@ -18,6 +18,7 @@ def main(page: ft.Page) -> None:
         page.window.width = 420
         page.window.height = 860
     api = ApiClient()
+    page.on_close = lambda _: page.run_task(api.close)
     index = 0
 
     body = ft.Container(expand=True)

@@ -1,11 +1,20 @@
-"""Декларативные модели APIModel Sensei для контрактов API ASCEND."""
+"""Типизированные Pydantic-модели для контрактов API ASCEND."""
 
-from pydantic import Field
-from sensei import APIModel  # pyright: ignore[reportMissingTypeStubs]
+from pydantic import BaseModel, ConfigDict, Field
 
 type JsonScalar = str | int | float | bool | None
 type JsonValue = JsonScalar | list[JsonValue] | dict[str, JsonValue]
 type JsonObject = dict[str, JsonValue]
+
+
+class ApiError(RuntimeError):
+    """Ошибка обращения к API с сообщением, понятным пользователю."""
+
+
+class APIModel(BaseModel):
+    """Базовая Pydantic v2-модель для ответов API."""
+
+    model_config = ConfigDict(populate_by_name=True, str_strip_whitespace=True)
 
 
 class Nutrients(APIModel):

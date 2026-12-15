@@ -16,8 +16,10 @@ def AppTextField(
     on_submit: Callable[[ft.Event[ft.TextField]], None] | None = None,
     autofocus: bool = False,
 ) -> ft.TextField:
-    """Fixed-height (52 dp) iOS-style text field. Never expands — keeps layouts
-    stable when the on-screen keyboard appears."""
+    """Fixed-height (52 dp) iOS-style text field.
+
+    Never expands — keeps layouts stable when the on-screen keyboard appears.
+    """
     return ft.TextField(
         label=label,
         value=value,
@@ -47,8 +49,11 @@ def AppTextField(
 
 
 def AppCheckbox(value: bool, on_change: Callable[[bool], None], label: str = "") -> ft.Container:
-    """28x28 custom checkbox with a 48 dp tap area (whole row is tappable).
-    Self-contained: toggles its own visuals and reports the new value."""
+    """28x28 custom checkbox with a 48 dp tap area.
+
+    Whole row is tappable. Self-contained: toggles its own visuals and reports
+    the new value.
+    """
     state = {"value": bool(value)}
     icon = ft.Icon(
         ft.Icons.CHECK,

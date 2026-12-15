@@ -1,4 +1,3 @@
-import asyncio
 from collections.abc import Callable
 from datetime import date, timedelta
 
@@ -28,16 +27,13 @@ def analytics_screen(page: ft.Page, api: ApiClient, navigate: Callable[[int], No
     root = ft.Column(expand=True)
 
     def summary_row(*metrics: ft.Control | None) -> ft.Row:
-        """Horizontal (scrollable) strip of MetricCards for key figures."""
         visible: list[ft.Control] = [metric for metric in metrics if metric is not None]
         return ft.Row(visible, scroll=ft.ScrollMode.AUTO, spacing=12)
 
     def draw() -> None:
-        # Show the loader immediately, run the blocking httpx fetch + control
-        # build in a worker thread, then attach the result on the main loop.
         overlay = show_loading(page, "Загрузка данных...")
 
-        def _fetch_and_build() -> list[ft.Control]:
+        async def _fetch_and_build() -> list[ft.Control]:
             tab_bar = ft.Row([], scroll=ft.ScrollMode.AUTO, spacing=8)
             for index, name in enumerate(TABS):
                 selected = index == active
@@ -56,22 +52,22 @@ def analytics_screen(page: ft.Page, api: ApiClient, navigate: Callable[[int], No
             content = ft.ListView(expand=True, spacing=12, padding=16)
             try:
                 if active == 0:
-                    calendar_view(content)
+                    await calendar_view(content)
                 elif active == 1:
-                    weight_view(content)
+                    await weight_view(content)
                 elif active == 2:
-                    nutrition_view(content)
+                    await nutrition_view(content)
                 elif active == 3:
-                    protocol_view(content)
+                    await protocol_view(content)
                 else:
-                    lab_view(content)
+                    await lab_view(content)
             except ApiError as exc:
                 content.controls.append(ft.Text(str(exc), color=ERROR))
             return [ft.Container(content=tab_bar, padding=ft.Padding.only(left=16, right=16, top=12)), content]
 
         async def _load() -> None:
             try:
-                controls = await asyncio.to_thread(_fetch_and_build)
+                controls = await _fetch_and_build()
                 root.controls.clear()
                 root.controls.extend(controls)
             finally:
@@ -85,9 +81,9 @@ def analytics_screen(page: ft.Page, api: ApiClient, navigate: Callable[[int], No
         active = index
         draw()
 
-    def calendar_view(content: ft.ListView) -> None:
+    async def calendar_view(content: ft.ListView) -> None:
         month = calendar_month.strftime("%Y-%m")
-        days = {item.date: item for item in api.get_calendar(month)}
+        days = {item.date: item for item in await api.get_calendar(month)}
         first = calendar_month
         next_month = date(first.year + (first.month == 12), 1 if first.month == 12 else first.month + 1, 1)
         month_len = (next_month - first).days
@@ -105,7 +101,7 @@ def analytics_screen(page: ft.Page, api: ApiClient, navigate: Callable[[int], No
                     bgcolor=color + "66",
                     border=ft.Border.all(1, color),
                     border_radius=10,
-                    on_click=lambda _, value=current: day_summary(value),
+                    on_click=lambda _, value=current: page.run_task(day_summary, value),
                     ink=True,
                 )
             )
@@ -152,9 +148,9 @@ def analytics_screen(page: ft.Page, api: ApiClient, navigate: Callable[[int], No
             ]
         )
 
-    def day_summary(day_value: str) -> None:
+    async def day_summary(day_value: str) -> None:
         try:
-            item = api.get_day(day_value)
+            item = await api.get_day(day_value)
         except ApiError as exc:
             show_snack(page, str(exc), True)
             return
@@ -207,10 +203,10 @@ def analytics_screen(page: ft.Page, api: ApiClient, navigate: Callable[[int], No
         sheet_content = ft.Column(sheet_controls, tight=True, spacing=10)
         show_bottom_sheet(page, sheet_content)
 
-    def weight_view(content: ft.ListView) -> None:
+    async def weight_view(content: ft.ListView) -> None:
         end = today
         start = end - timedelta(days=90)
-        data = api.get_weight_analytics(start.isoformat(), end.isoformat())
+        data = await api.get_weight_analytics(start.isoformat(), end.isoformat())
         points = data.points
         content.controls.append(section_title("Вес", ft.Text(f"Δ {data.delta:+.1f} кг", color=ACCENT)))
         if points:
@@ -235,11 +231,10 @@ def analytics_screen(page: ft.Page, api: ApiClient, navigate: Callable[[int], No
                 AppCard(ft.Text("Добавьте измерения веса на экране «Сегодня».", color=TEXT_SECONDARY))
             )
 
-    def nutrition_view(content: ft.ListView) -> None:
+    async def nutrition_view(content: ft.ListView) -> None:
         def period_buttons() -> ft.Control:
             return ft.Row(
                 [
-                    # См. frontend/COMPAT.md: SegmentedButton.selected list
                     ft.SegmentedButton(
                         selected=[str(nutrition_period)],
                         segments=[ft.Segment(value=str(days), label=ft.Text(text)) for days, text in PERIODS],
@@ -250,7 +245,9 @@ def analytics_screen(page: ft.Page, api: ApiClient, navigate: Callable[[int], No
             )
 
         end = today
-        data = api.get_nutrition_analytics((end - timedelta(days=nutrition_period - 1)).isoformat(), end.isoformat())
+        data = await api.get_nutrition_analytics(
+            (end - timedelta(days=nutrition_period - 1)).isoformat(), end.isoformat()
+        )
         averages = data.averages
         macros = [
             ft.Row(
@@ -311,9 +308,9 @@ def analytics_screen(page: ft.Page, api: ApiClient, navigate: Callable[[int], No
         nutrition_period = int(event.control.selected[0])
         draw()
 
-    def protocol_view(content: ft.ListView) -> None:
+    async def protocol_view(content: ft.ListView) -> None:
         end = today
-        data = api.get_protocol_analytics((end - timedelta(days=6)).isoformat(), end.isoformat())
+        data = await api.get_protocol_analytics((end - timedelta(days=6)).isoformat(), end.isoformat())
         content.controls.append(section_title("Протокол"))
         content.controls.append(
             summary_row(
@@ -365,14 +362,14 @@ def analytics_screen(page: ft.Page, api: ApiClient, navigate: Callable[[int], No
             )
         )
 
-    def lab_view(content: ft.ListView) -> None:
-        tests = api.list_lab_tests()
+    async def lab_view(content: ft.ListView) -> None:
+        tests = await api.list_lab_tests()
         content.controls.append(section_title("Анализы", ft.TextButton("Добавить", on_click=lambda _: add_lab())))
         for test in tests:
             markers = test.markers
             rows: list[ft.Control] = []
             for marker in markers:
-                trend = marker_trend(marker.name)
+                trend = await marker_trend(marker.name)
                 icon = (
                     ft.Icons.ARROW_UPWARD
                     if trend == "up"
@@ -410,9 +407,9 @@ def analytics_screen(page: ft.Page, api: ApiClient, navigate: Callable[[int], No
                 )
             )
 
-    def marker_trend(name: str) -> str:
+    async def marker_trend(name: str) -> str:
         try:
-            history = api.get_marker_history(name)
+            history = await api.get_marker_history(name)
         except ApiError:
             return "flat"
         if len(history) < 2:
@@ -428,9 +425,9 @@ def analytics_screen(page: ft.Page, api: ApiClient, navigate: Callable[[int], No
         panel = ft.TextField(label="Название панели")
         laboratory = ft.TextField(label="Лаборатория")
 
-        def save(_: ft.Event[ft.Button]) -> None:
+        async def save(_: ft.Event[ft.Button]) -> None:
             try:
-                api.create_lab_test(
+                await api.create_lab_test(
                     {
                         "date": date.today().isoformat(),
                         "panel_name": panel.value or None,
@@ -447,7 +444,7 @@ def analytics_screen(page: ft.Page, api: ApiClient, navigate: Callable[[int], No
             content=ft.Column([panel, laboratory], tight=True),
             actions=[
                 ft.TextButton("Отмена", on_click=lambda _: page.pop_dialog()),
-                ft.FilledButton("Создать", on_click=save),
+                ft.FilledButton("Создать", on_click=lambda e: page.run_task(save, e)),
             ],
         )
         page.show_dialog(dialog)
@@ -460,9 +457,9 @@ def analytics_screen(page: ft.Page, api: ApiClient, navigate: Callable[[int], No
         ref_min = ft.TextField(label="Реф. минимум", keyboard_type=ft.KeyboardType.NUMBER)
         ref_max = ft.TextField(label="Реф. максимум", keyboard_type=ft.KeyboardType.NUMBER)
 
-        def save(_: ft.Event[ft.Button]) -> None:
+        async def save(_: ft.Event[ft.Button]) -> None:
             try:
-                api.add_lab_marker(
+                await api.add_lab_marker(
                     test.id,
                     {
                         "category": category.value or "прочее",
@@ -484,7 +481,7 @@ def analytics_screen(page: ft.Page, api: ApiClient, navigate: Callable[[int], No
             content=ft.Column([name, value, unit, category, ref_min, ref_max], tight=True, scroll=ft.ScrollMode.AUTO),
             actions=[
                 ft.TextButton("Отмена", on_click=lambda _: page.pop_dialog()),
-                ft.FilledButton("Сохранить", on_click=save),
+                ft.FilledButton("Сохранить", on_click=lambda e: page.run_task(save, e)),
             ],
         )
         page.show_dialog(dialog)
