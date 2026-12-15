@@ -156,10 +156,3 @@ def apply_theme(page: ft.Page) -> None:
         visual_density=ft.VisualDensity.COMFORTABLE,
         scrollbar_theme=ft.ScrollbarTheme(thumb_color=COLORS["bg_tertiary"]),
     )
-    # iOS PWA metadata (harmless no-op where the host doesn't support it).
-    if hasattr(page, "meta"):
-        page.meta.theme_color = BG
-        page.meta.description = "ASCEND — трекер здоровья, тренировок и протокола"
-        page.meta.apple_mobile_web_app_capable = True
-        page.meta.apple_mobile_web_app_status_bar_style = "black-translucent"
-        page.meta.apple_mobile_web_app_title = "ASCEND"

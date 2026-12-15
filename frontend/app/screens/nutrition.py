@@ -15,8 +15,7 @@ from app.utils.feedback import show_snack
 
 MEALS = [("breakfast", "Завтрак"), ("lunch", "Обед"), ("dinner", "Ужин"), ("snack", "Перекусы"), ("drinks", "Напитки")]
 PERIODS = [(7, "7 дней"), (30, "30 дней"), (90, "90 дней")]
-# Flet 0.86 has no persistent client storage, so favourites and recipes live in
-# memory for the lifetime of the app session.
+# Favourites and recipes live in memory for the lifetime of the app session.
 _FAVORITES: dict[str, dict] = {}
 _RECIPES: dict[str, dict] = {}
 

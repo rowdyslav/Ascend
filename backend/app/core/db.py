@@ -28,7 +28,7 @@ async def init_db() -> None:
     global _client
     settings = get_settings()
     configure_encoders()
-    _client = AsyncIOMotorClient(settings.mongodb_uri, serverSelectionTimeoutMS=3000)
+    _client = AsyncIOMotorClient(settings.mongodb_uri, serverSelectionTimeoutMS=3000, tz_aware=True)
     # Compose can need a few seconds before Mongo begins accepting connections.
     for attempt in range(20):
         try:

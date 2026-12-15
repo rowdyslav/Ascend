@@ -1,11 +1,11 @@
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 
 from fastapi import APIRouter, HTTPException
 
 from app.models import BodyMetric, DoseLog, FoodEntry, Meal, ProtocolItem, Workout
 from app.schemas import DayCloseIn
 from app.services.common import default_user_id, dto
-from app.services.days import get_or_create_day, refresh_completion
+from app.services.days import refresh_completion
 from app.services.nutrition import add_nutrients
 from app.services.protocol import item_is_due
 
@@ -49,7 +49,7 @@ async def close_day(day_date: date, payload: DayCloseIn) -> dict:
         raise HTTPException(status_code=409, detail="Day is already closed")
     day.closed = True
     day.close_reason = payload.reason
-    day.updated_at = datetime.utcnow()
+    day.updated_at = datetime.now(UTC)
     await day.save()
     return dto(day)
 

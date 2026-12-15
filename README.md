@@ -8,10 +8,14 @@
 
 ## Стек
 
-- Python 3.14, менеджер зависимостей [uv](https://docs.astral.sh/uv/) (локфайлы `uv.lock` закоммичены)
-- FastAPI 0.141 + Uvicorn, MongoDB 7 + Beanie 1.30 (Motor)
-- Flet 0.86 (веб/PWA), matplotlib для графиков
+- Python 3.14.11 (CPython), менеджер зависимостей [uv](https://docs.astral.sh/uv/) (локфайлы `uv.lock` закоммичены, версия закреплена в `.python-version`)
+- Backend: FastAPI 0.168.1 + Uvicorn 0.57.0, MongoDB 7 + Beanie 1.30.0 (Motor 3.7.1, PyMongo 4.20.3), Pydantic 2.14.4 + pydantic-settings 2.16.4
+- Frontend: Flet 1.1.4 (веб/PWA), HTTPX 0.29.0, matplotlib 3.11.2 для графиков
 - Docker Compose: `api` (:8000), `frontend` (:8550), `mongo` (:27017)
+
+Версии зависимостей выше — минимальные/проверенные для текущего стека. CPython 3.15.3
+не используется: Vercel официально поддерживает Python 3.12–3.14, стабильный Flet/Pyodide
+исполняет браузерный код на Python 3.14, а Beanie 2.x требует Python `<3.14`.
 
 ## Запуск (Docker Compose)
 
@@ -31,18 +35,20 @@ docker compose up --build
 
 ```bash
 cd backend
-uv sync
-uv run uvicorn app.main:app --reload --port 8000
+uv sync --frozen --python 3.14.11
+uv run --python 3.14.11 --frozen uvicorn app.main:app --reload --port 8000
 ```
 
 Фронтенд:
 
 ```bash
 cd frontend
-uv sync
-ASCEND_API_URL=http://localhost:8000 PYTHONPATH=. uv run flet run --web --port 8550 app/main.py
+uv sync --frozen --python 3.14.11
+ASCEND_API_URL=http://localhost:8000 PYTHONPATH=. uv run --python 3.14.11 --frozen flet run --web --port 8550 app/main.py
 ```
 
+Команды с inline-переменными рассчитаны на POSIX shell/Git Bash. Версия `3.14.11` уже
+закреплена в `.python-version` каждого подпроекта, флаг `--python 3.14.11` выбирает её явно.
 `ASCEND_API_URL` можно не задавать — тогда фронт будет ходить в прод-бэкенд
 (`https://backend-five-swart-37.vercel.app`).
 
@@ -71,16 +77,20 @@ docker compose down -v && docker compose up --build
 `flet publish` с `--base-url /Ascend/` (репозиторий называется `Ascend`) и
 кладут результат в `frontend/dist/`.
 
-Локальная сборка (нужен uv):
+Локальная сборка (нужен uv и Python 3.14.11):
 
 ```bash
 cd frontend
+uv sync --frozen --python 3.14.11
 ./build.sh            # результат — в frontend/dist/
 ```
 
+В браузере приложение исполняется на стабильном Pyodide (Python 3.14) в составе
+Flet 1.1.4; prerelease-версии Pyodide не используются.
+
 Автодеплой: после push в `main` воркфлоу `.github/workflows/deploy-pages.yml`
-синхронизирует зависимости через `uv sync --frozen`, собирает бандл и публикует
-его на GitHub Pages. В настройках репозитория один раз выберите
+устанавливает Python 3.14.11, синхронизирует зависимости через `uv sync --frozen`,
+собирает бандл и публикует его на GitHub Pages. В настройках репозитория один раз выберите
 **Settings → Pages → Source → GitHub Actions**. Адрес после деплоя:
 `https://rowdyslav.github.io/Ascend/`.
 
@@ -91,7 +101,8 @@ cd frontend
 1. Первый раз: `cd backend && vercel` (Vercel CLI) или импортируйте репозиторий
    через дашборд и укажите **Root Directory = backend**.
 2. В **Settings → General → Python Version** выберите **3.14**
-   (Vercel поддерживает 3.13/3.14).
+   (Vercel официально поддерживает Python 3.12–3.14; в dashboard выбирается
+   minor-версия, а точный patch-релиз контролируется платформой).
 3. В **Settings → Environment Variables** добавьте:
    - `MONGODB_URI` — строка подключения к Mongo (Atlas);
    - `MONGODB_DB` — `ascend`;
@@ -119,6 +130,7 @@ ascend/
 │   │   ├── api/routes/           # days, body_metrics, workouts, nutrition,
 │   │   │                         #   protocol, lab, analytics
 │   │   └── services/             # day completion, nutrient scaling, tonnage/1RM, seed
+│   ├── .python-version           # Python 3.14.11
 │   ├── pyproject.toml            # зависимости + uv
 │   ├── uv.lock
 │   └── Dockerfile
@@ -133,6 +145,7 @@ ascend/
 │   ├── assets/                   # PWA-ассеты: index.html, manifest.json, icons/
 │   ├── scripts/                  # github-pages-build.sh, make_icons.py (ручная утилита)
 │   ├── build.sh                  # локальная сборка статики
+│   ├── .python-version           # Python 3.14.11
 │   ├── pyproject.toml
 │   ├── uv.lock
 │   └── Dockerfile
@@ -170,7 +183,8 @@ ascend/
 - `assets/manifest.json` — ASCEND, standalone, portrait, фон `#0F1115`;
 - `assets/icons/*` — иконки 192/512 (включая maskable), apple-touch-icon и
   `favicon.png`. Иконки закоммичены в git; регенерировать их нужно только при
-  смене логотипа: `python frontend/scripts/make_icons.py` (нужен matplotlib).
+  смене логотипа: `uv run --project frontend --python 3.14.11 --frozen python frontend/scripts/make_icons.py`
+  (нужен matplotlib).
 
 Установка на iPhone: Safari → Поделиться → «На экран „Домой"».
 

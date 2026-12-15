@@ -35,17 +35,18 @@ if __name__ == "__main__":
 PY
 
 # Pinned runtime deps for Pyodide. IMPORTANT: these MUST stay resolvable by
-# the Pyodide runtime bundled with flet 0.86.5 (currently pyodide 314.0.3),
-# which ships matplotlib 3.10.8 / numpy 2.4.3 — so matplotlib is NOT pinned to
-# the newer native version used by pyproject.toml. A too-new floor here makes
-# micropip fail at runtime → the app hangs on the loading spinner.
+# the Pyodide runtime bundled with flet 1.1.4 (pyodide 314.0.7), which ships
+# matplotlib 3.10.8 / numpy 2.4.6 — so matplotlib is NOT pinned to the newer
+# native version used by pyproject.toml. A too-new floor here makes micropip
+# fail at runtime → the app hangs on the loading spinner.
 cat > "$TMP_DIR/requirements.txt" <<'EOF'
-flet==0.86.5
+flet==1.1.4
 httpx>=0.28.1,<1.0
 matplotlib>=3.9,<4.0
 EOF
 
 uv run --project . flet publish "$TMP_DIR/main.py" \
+  --python-version 3.14 \
   --assets assets \
   --distpath "$(pwd)/dist" \
   --app-name ASCEND \

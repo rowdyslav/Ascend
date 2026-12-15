@@ -17,14 +17,21 @@ def AppTextField(label: str, value: str = "", keyboard_type=None, hint: str = ""
         on_change=on_change,
         on_submit=on_submit,
         autofocus=autofocus,
-        border_color=BORDER,
-        focused_border_color=ACCENT,
+        border={
+            ft.ControlState.DEFAULT: ft.OutlineInputBorder(
+                border_radius=12,
+                side=ft.BorderSide(1, BORDER),
+            ),
+            ft.ControlState.FOCUSED: ft.OutlineInputBorder(
+                border_radius=12,
+                side=ft.BorderSide(2, ACCENT),
+            ),
+        },
         cursor_color=ACCENT,
         color=TEXT,
         label_style=ft.TextStyle(color=TEXT_SECONDARY, size=13),
         text_size=16,
         content_padding=ft.Padding.symmetric(horizontal=16, vertical=12),
-        border_radius=12,
         bgcolor=COLORS["bg_tertiary"],
         height=52,
     )
@@ -57,7 +64,7 @@ def AppCheckbox(value: bool, on_change, label: str = "") -> ft.Container:
         on_change(state["value"])
 
     row = ft.Row(
-        [box, ft.Text(label, size=15, color=TEXT) if label else None],
+        [box, *([ft.Text(label, size=15, color=TEXT)] if label else [])],
         spacing=12,
         vertical_alignment=ft.CrossAxisAlignment.CENTER,
     )

@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 
 from app.core.config import get_settings
 from app.models import BodyMetric, Day, DoseLog, FoodEntry, Meal, ProtocolItem, Workout
@@ -32,6 +32,6 @@ async def refresh_completion(user_id, day_date: date) -> Day:
     # Daily checks are represented by a body metric entry in this MVP.
     checks = 1.0 if await BodyMetric.find_one(BodyMetric.user_id == user_id, BodyMetric.date == day_date) else 0.0
     day.completion_pct = round(100 * (weights["protocol"] * protocol + weights["workout"] * workout + weights["nutrition"] * nutrition + weights["checks"] * checks), 1)
-    day.updated_at = datetime.utcnow()
+    day.updated_at = datetime.now(UTC)
     await day.save()
     return day

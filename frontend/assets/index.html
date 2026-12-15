@@ -32,14 +32,16 @@
       entrypointBaseUrl: "/",
       assetBase: "/",
       routeUrlStrategy: "path",
-      canvasKitBaseUrl: "/canvaskit/",
+      // Must stay null for CDN builds: `patch_index.py` only fills local
+      // paths for canvasKitBaseUrl and fontFallbackBaseUrl with `--no-cdn`.
+      canvasKitBaseUrl: null,
       // Default fallback only — `patch_index.py` overrides this with the
       // resolved per-build URL (CDN or local) at deploy time. The `.mjs`
       // suffix is required because python-worker.js is a module worker
       // that loads the runtime via dynamic `import()`. See client/web/python.js.
       pyodideUrl: "/pyodide/pyodide.mjs",
       webRenderer: "auto",
-      fontFallbackBaseUrl: "assets/fonts/", // for Noto Emoji, use Google CDN
+      fontFallbackBaseUrl: null,
       appPackageUrl: "app.tar.gz"
     }
 

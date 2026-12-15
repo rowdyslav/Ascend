@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from typing import Optional
 
 from beanie import Document, PydanticObjectId
@@ -13,7 +13,7 @@ class Day(Document):
     completion_pct: float = 0.0
     closed: bool = False
     close_reason: Optional[str] = None
-    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
     class Settings:
         name = "days"
